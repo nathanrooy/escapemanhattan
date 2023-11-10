@@ -1,0 +1,36 @@
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"escapemanhattan/handlers"
+	"escapemanhattan/api/strava"
+	// "escapemanhattan/leaderboard"
+)
+
+// var lastDBUpdate int64 = 0
+// var leaderboardBike Leaderboard = getLeaderboard()
+// var leaderboardRun  Leaderboard = getLeaderboard()
+
+// func init() {
+// 	// get initial leaderboard results
+
+
+// }
+
+func main() {
+	http.HandleFunc("/", handlers.Index)
+	http.HandleFunc("/api/strava/webhook", strava.Webhook)
+	http.HandleFunc("/api/garmin/webhook", handlers.Index)
+
+	// "/integrations/strava/authorization-successful"
+	// "/integrations/strava/final"
+	// "/integrations/strava/"
+
+	log.Printf("> service started on 8080")
+	err := http.ListenAndServe(":8080", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+}

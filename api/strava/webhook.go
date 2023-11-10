@@ -1,0 +1,96 @@
+package strava
+
+import (
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+type StravaPost struct {
+	AspectType 		string 	`json:"aspect_type"`
+	EventTime  		int64  	`json:"event_time"`
+	ObjectId   		int64  	`json:"object_id"`
+	ObjectType 		string 	`json:"object_type"`
+	OwnerId        	int64  	`json:"owner_id"`
+	SubscriptionId 	int64 	`json:"subscription_id"`
+	Updates struct {
+		Authorized 	string	`json:"authorized"`
+	}						`json:"updates"`
+}
+
+func Webhook(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case "POST":
+		process_webhook_post(w, r)
+	case "GET":
+		process_webhook_get(w, r)
+	}
+}
+
+func process_webhook_post(w http.ResponseWriter, r *http.Request) {
+	log.Printf("> POST")
+	// Read all of the body data from the request into a buffer
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		log.Printf("read error: %v\n", err)
+	}
+
+	// Unmarshal the json body into a StravaPost
+	var stravaPost StravaPost
+	err = json.Unmarshal(body, &stravaPost)
+	if err != nil {
+		log.Printf("> json error: %v\n", err)
+	}
+
+	// Process the StravaPost
+	if stravaPost.AspectType == "create" && stravaPost.ObjectType == "activity" {
+		// process latest activity using goroutine
+	} else if stravaPost.Updates.Authorized == "false" {
+		// delete user from service using goroutine
+	}
+	// return 200 to strava
+}
+
+func process_webhook_get(w http.ResponseWriter, r *http.Request) {
+	log.Println("verifying webhook subscription with Strava")
+	switch isAppSubscribed() {
+	case true:
+		log.Printf("escapemanhattan.fun is already subscribed!\n")
+	case false:
+		log.Printf("performing hub challenge with strava...\n")
+		var hubMode, hubToken string = r.URL.Query().Get("hub.mode"), r.URL.Query().Get("hub.verify_token")
+		if hubMode == "subscribe" && hubToken == os.Getenv("STRAVA_VERIFY_TOKEN") {
+			log.Printf("hub challenge passed!\n")
+			return
+		} else {
+			log.Printf("hub challenge failed, verification tokens do not match.\n")
+		}
+	}
+}
+
+func isAppSubscribed() bool {
+	params := url.Values{}
+	params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
+	params.Add("client_secret", os.Getenv("STRAVA_CLIENT_SECRET"))
+	resp, err := http.Get("https://www.strava.com/api/v3/push_subscriptions?" + params.Encode())
+	if err != nil {
+		log.Printf("request failed: %s\n", err)
+	}
+	defer resp.Body.Close()
+
+	body, _  := io.ReadAll(resp.Body)
+	bodyMap := []map[string]interface{}{}
+	_ = json.Unmarshal(body, &bodyMap)
+	if len(bodyMap) == 0 {
+		return false
+	} else {
+		if bodyMap[0]["id"] != nil {
+			return true
+		} else {
+			return false
+		}
+	}
+}
