@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"os"
 
 	"escapemanhattan/handlers"
 	"escapemanhattan/api/strava"
@@ -28,8 +30,9 @@ func main() {
 	// "/integrations/strava/final"
 	// "/integrations/strava/"
 
-	log.Printf("> service started on 8080")
-	err := http.ListenAndServe(":8080", nil)
+	var port string = os.Getenv("PORT")
+	log.Printf("> service started on %v", port)
+	err := http.ListenAndServe(fmt.Sprintf(":%v", port), nil)
 	if err != nil {
 		log.Fatal(err)
 	}

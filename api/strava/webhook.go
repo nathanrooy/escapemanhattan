@@ -31,14 +31,12 @@ func Webhook(w http.ResponseWriter, r *http.Request) {
 }
 
 func process_webhook_post(w http.ResponseWriter, r *http.Request) {
-	log.Printf("> POST")
-	// Read all of the body data from the request into a buffer
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		log.Printf("read error: %v\n", err)
 	}
 
-	// Unmarshal the json body into a StravaPost
+	// Unmarshal the json body into a StravaPost data type.
 	var stravaPost StravaPost
 	err = json.Unmarshal(body, &stravaPost)
 	if err != nil {
@@ -51,7 +49,9 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 	} else if stravaPost.Updates.Authorized == "false" {
 		// delete user from service using goroutine
 	}
+    
 	// return 200 to strava
+    w.WriteHeader(http.StatusOK)
 }
 
 func process_webhook_get(w http.ResponseWriter, r *http.Request) {
