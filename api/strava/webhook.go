@@ -2,6 +2,7 @@ package strava
 
 import (
 	"encoding/json"
+    "fmt"
 	"io"
 	"log"
 	"net/http"
@@ -59,12 +60,15 @@ func process_webhook_get(w http.ResponseWriter, r *http.Request) {
 	switch isAppSubscribed() {
 	case true:
 		log.Printf("escapemanhattan.fun is already subscribed!\n")
+        w.WriteHeader(http.StatusOK)
 	case false:
 		log.Printf("performing hub challenge with strava...\n")
 		var hubMode, hubToken string = r.URL.Query().Get("hub.mode"), r.URL.Query().Get("hub.verify_token")
 		if hubMode == "subscribe" && hubToken == os.Getenv("STRAVA_VERIFY_TOKEN") {
 			log.Printf("hub challenge passed!\n")
-			return
+            w.Header().Set("Content-Type", "application/json")
+            w.WriteHeader(http.StatusOK)
+			w.Write([]byte(fmt.Sprintf("{ \"hub.challenge\":\"%s\" }", r.URL.Query().Get("hub.challenge"))))
 		} else {
 			log.Printf("hub challenge failed, verification tokens do not match.\n")
 		}
