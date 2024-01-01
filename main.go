@@ -25,6 +25,7 @@ func main() {
 	http.HandleFunc("/", handlers.Index)
 	http.HandleFunc("/api/strava/webhook", strava.Webhook)
 	http.HandleFunc("/api/garmin/webhook", handlers.Index)
+	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
 	// "/integrations/strava/authorization-successful"
 	// "/integrations/strava/final"

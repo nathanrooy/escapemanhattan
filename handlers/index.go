@@ -1,9 +1,11 @@
 package handlers
 
 import (
-	"io"
+	"html/template"
 	"log"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 )
 
@@ -37,6 +39,25 @@ func Index(w http.ResponseWriter, r *http.Request) {
 	// if it's currrently in the process of refreshing the leaderboard!
 	// defer utils.RefreshLeaderboard(leaderboard)
 
-	w.Header().Add("Content-Type", "application/json")
-	io.WriteString(w, `{"status":"ok"}`)
+	// prepare data for template
+	data := map[string]string{
+		"StravaAuthorizationLink": make_strava_link_to_get_code(),
+	}
+	
+	// prepare template and return to user
+	t, err := template.ParseFiles("templates/index.html")
+	err = t.Execute(w, data)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func make_strava_link_to_get_code() string {
+	params := url.Values{}
+	params.Add("response_type", "code")
+	params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
+	params.Add("scope", "read,activity:write,activity:read_all")
+	params.Add("approval_prompt", "auto")
+	params.Add("redirect_uri", "https://escapemanhattan.fun/integrations/strava/authorization-successful")
+	return "https://www.strava.com/oauth/authorize?" + params.Encode()
 }
