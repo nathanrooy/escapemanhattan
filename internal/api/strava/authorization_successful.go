@@ -1,0 +1,74 @@
+package strava
+
+import (
+	"embed"
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+//go:embed *.html
+var templates embed.FS
+
+type StravaResponse struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresAt    int64  `json:"expires_at"`
+	Athlete      struct {
+		ID        int64  `json:"id"`
+		FirstName string `json:"firstname"`
+		LastName  string `json:"lastname"`
+	} `json:"athlete"`
+}
+
+func getTokensFromCode(code string) StravaResponse {
+
+	// get user tokens from strava
+	params := url.Values{}
+	params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
+	params.Add("client_secret", os.Getenv("STRAVA_CLIENT_SECRET"))
+	params.Add("code", code)
+	params.Add("grant_type", "authorization_code")
+	resp, err := http.PostForm("https://www.strava.com/oauth/token", params)
+	if err != nil {
+		log.Printf("error getting user tokens from strava")
+	}
+	defer resp.Body.Close()
+
+	// parse response from strava
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		// handle error
+	}
+	var stravaResponse StravaResponse
+	err = json.Unmarshal(body, &stravaResponse)
+	if err != nil {
+		// handle error
+	}
+	return stravaResponse
+}
+
+func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
+	if r.HTTPMethod == "GET" {
+		code := r.QueryStringParameters["code"]
+		if code == "" {
+			return &events.APIGatewayProxyResponse{
+				StatusCode: 500,
+				Body:       "authorization code not found in strava response",
+			}, nil
+		} else {
+			// get tokens from Strava
+			stravaResponse := getTokensFromCode(code)
+
+			// persist new user credentials
+			strava.AddNewUser(stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
+
+			// route to signup success page
+			return
+		}
+	}
+	return nil, nil
+}

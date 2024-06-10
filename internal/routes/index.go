@@ -1,4 +1,4 @@
-package handlers
+package routes
 
 import (
 	"html/template"
@@ -43,9 +43,9 @@ func Index(w http.ResponseWriter, r *http.Request) {
 	data := map[string]string{
 		"StravaAuthorizationLink": make_strava_link_to_get_code(),
 	}
-	
+
 	// prepare template and return to user
-	t, err := template.ParseFiles("templates/index.html")
+	t, err := template.ParseFiles("web/templates/index.html")
 	err = t.Execute(w, data)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
