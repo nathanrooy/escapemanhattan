@@ -18,30 +18,34 @@ func Index(w http.ResponseWriter, r *http.Request) {
 	// Parse out url parameters.
 	urlParams := r.URL.Query()
 	activityType := urlParams.Get("type")
-	pageNum, err := strconv.ParseUint(urlParams.Get("page"), 10, 8)
-	if err != nil {
-		log.Printf("> failed to parse page number from url\n")
+	if activityType != "bike" && activityType != "run" {
+		activityType = "bike"
 	}
-	switch activityType {
-	case "bike":
-		log.Printf("> bike: page = %v\n", pageNum)
 
-	case "run":
-		log.Printf("> run: page = %v\n", pageNum)
+	// if no page number is present, we're probably on page 1
+	pageNum, err := strconv.ParseInt(urlParams.Get("page"), 10, 8)
+	if err != nil {
+		pageNum = 1
 	}
 
 	// Refresh leaderboard (if necessary)
 	// note that if the leaderboard is outdated, it will still be served to the
-	// user because we are prioritizing speed over accuracy. Since leaderboard
-	// refreshing should take less than a second, the next user to visit will
-	// likey see the refreshed results.
-	// need to account for concurrency, etc... don't refresh the leaderboard
-	// if it's currrently in the process of refreshing the leaderboard!
-	// defer utils.RefreshLeaderboard(leaderboard)
+	// user because we are prioritizing speed over accuracy. Since the
+	// leaderboard refreshing should take less than a second, the next user to
+	// visit will likey see the refreshed results.
 
 	// prepare data for template
-	data := map[string]string{
-		"StravaAuthorizationLink": make_strava_link_to_get_code(),
+	data := map[string]interface{}{
+		"stravaAuthorizationLink": make_strava_link_to_get_code(),
+		"activityType":            activityType,
+	}
+
+	// pagination
+	if 1 <= pageNum && pageNum < 10 {
+		data["nextPage"] = pageNum + 1
+	}
+	if 1 < pageNum && pageNum <= 10 {
+		data["lastPage"] = pageNum - 1
 	}
 
 	// prepare template and return to user
@@ -58,6 +62,6 @@ func make_strava_link_to_get_code() string {
 	params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
 	params.Add("scope", "read,activity:write,activity:read_all")
 	params.Add("approval_prompt", "auto")
-	params.Add("redirect_uri", "https://escapemanhattan.fun/integrations/strava/authorization-successful")
+	params.Add("redirect_uri", "https://escapemanhattan.fun/api/strava/authorization-successful")
 	return "https://www.strava.com/oauth/authorize?" + params.Encode()
 }

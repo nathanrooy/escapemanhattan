@@ -19,14 +19,14 @@ import (
 // }
 
 func main() {
+
+	// Main routes
 	http.HandleFunc("/", routes.Index)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
 
 	// Strava integration
 	http.HandleFunc("/api/strava/webhook", strava.Webhook)
-	http.HandleFunc("/api/strava/authorization_successful", strava.AuthorizationSuccessful)
-	// "/integrations/strava/authorization-successful"
-	// "/integrations/strava/final"
+	http.HandleFunc("/api/strava/authorization-successful", strava.AuthorizationSuccessful)
 
 	// var port string = os.Getenv("PORT")
 	var port string = "3030"

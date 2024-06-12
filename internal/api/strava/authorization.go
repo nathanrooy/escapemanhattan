@@ -1,7 +1,6 @@
 package strava
 
 import (
-	"embed"
 	"encoding/json"
 	"io"
 	"log"
@@ -9,9 +8,6 @@ import (
 	"net/url"
 	"os"
 )
-
-//go:embed *.html
-var templates embed.FS
 
 type StravaResponse struct {
 	AccessToken  string `json:"access_token"`
@@ -52,23 +48,22 @@ func getTokensFromCode(code string) StravaResponse {
 }
 
 func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
-	if r.HTTPMethod == "GET" {
-		code := r.QueryStringParameters["code"]
+	if r.Method == "GET" {
+		var code string = r.URL.Query().Get("code")
 		if code == "" {
-			return &events.APIGatewayProxyResponse{
-				StatusCode: 500,
-				Body:       "authorization code not found in strava response",
-			}, nil
+			// when we failed to authenticate the new user
+
+			return
 		} else {
 			// get tokens from Strava
-			stravaResponse := getTokensFromCode(code)
+			//stravaResponse := getTokensFromCode(code)
 
 			// persist new user credentials
-			strava.AddNewUser(stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
+			//strava.AddNewUser(stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
 
 			// route to signup success page
 			return
 		}
 	}
-	return nil, nil
+	return
 }

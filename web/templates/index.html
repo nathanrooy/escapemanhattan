@@ -1,1 +1,22 @@
-<a href="{{ .StravaAuthorizationLink }}"><img src="web/static/btn_strava_connectwith_orange.svg" width="250px" alt="strava connect button"></a>
+<a href="{{ .stravaAuthorizationLink }}"><img src="web/static/btn_strava_connectwith_orange.svg" width="250px" alt="strava connect button"></a>
+
+
+
+<!-- pagination: last page -->
+{{ if  .lastPage }}
+<p><a href="/?&type={{.activityType}}&page={{ .lastPage }}">last page</a></p>
+{{ else }}
+<p>none</p>
+{{ end }}
+
+<!-- pagiantion: next page -->
+{{ if  .nextPage }}
+<p><a href="/?&type={{.activityType}}&page={{ .nextPage }}">Next page</a></p>
+{{ else }}
+<p>none</p>
+{{ end }}
+
+
+
+
+
