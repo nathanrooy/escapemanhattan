@@ -1,9 +1,9 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
+	"os"
 
 	"escapemanhattan/internal/api/strava"
 	"escapemanhattan/internal/routes"
@@ -22,17 +22,14 @@ func main() {
 
 	// Main routes
 	http.HandleFunc("/", routes.Index)
+	http.HandleFunc("/results", routes.Results)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
 
 	// Strava integration
 	http.HandleFunc("/api/strava/webhook", strava.Webhook)
 	http.HandleFunc("/api/strava/authorization-successful", strava.AuthorizationSuccessful)
 
-	// var port string = os.Getenv("PORT")
-	var port string = "3030"
-	log.Printf("> service started on %v", port)
-	err := http.ListenAndServe(fmt.Sprintf(":%v", port), nil)
-	if err != nil {
-		log.Fatal(err)
-	}
+	//var port string = "3030"
+	log.Printf("> service started...")
+	http.ListenAndServe("0.0.0.0:"+os.Getenv("PORT"), nil)
 }

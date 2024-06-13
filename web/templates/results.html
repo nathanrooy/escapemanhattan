@@ -1,0 +1,30 @@
+<a href="/">Home</a>
+
+<!-- current activity type -->
+<p>current activity: {{ .activityType }} </p>
+
+<!-- opposite activity -->
+{{ if eq .activityType "bike" }}
+<a href="/results?&type=run&page={{ .pageNum }}">RUN</a>
+{{ else }}
+<a href="/results?&type=bike&page={{ .pageNum }}">BIKE</a>
+{{ end }}
+
+<!-- pagination: last page -->
+{{ if  .lastPage }}
+<p><a href="/results?&type={{.activityType}}&page={{ .lastPage }}">last page</a></p>
+{{ else }}
+<p>none</p>
+{{ end }}
+
+<!-- pagiantion: next page -->
+{{ if  .nextPage }}
+<p><a href="/results?&type={{.activityType}}&page={{ .nextPage }}">next page</a></p>
+{{ else }}
+<p>none</p>
+{{ end }}
+
+
+
+
+

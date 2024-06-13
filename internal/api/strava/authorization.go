@@ -48,15 +48,19 @@ func getTokensFromCode(code string) StravaResponse {
 }
 
 func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
+	log.Println("authorizing new strava user...")
 	if r.Method == "GET" {
 		var code string = r.URL.Query().Get("code")
 		if code == "" {
 			// when we failed to authenticate the new user
+			log.Println("> failed to authenticate new user (no code from Strava)")
 
 			return
 		} else {
 			// get tokens from Strava
-			//stravaResponse := getTokensFromCode(code)
+			stravaResponse := getTokensFromCode(code)
+
+			log.Println("> new user response from strava: " + stravaResponse.AccessToken)
 
 			// persist new user credentials
 			//strava.AddNewUser(stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
@@ -65,5 +69,4 @@ func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	return
 }

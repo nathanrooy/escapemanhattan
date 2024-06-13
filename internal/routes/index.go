@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 )
 
 // func renderResponse(resultSet, )
@@ -15,37 +14,9 @@ func Index(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("> home\n")
 
-	// Parse out url parameters.
-	urlParams := r.URL.Query()
-	activityType := urlParams.Get("type")
-	if activityType != "bike" && activityType != "run" {
-		activityType = "bike"
-	}
-
-	// if no page number is present, we're probably on page 1
-	pageNum, err := strconv.ParseInt(urlParams.Get("page"), 10, 8)
-	if err != nil {
-		pageNum = 1
-	}
-
-	// Refresh leaderboard (if necessary)
-	// note that if the leaderboard is outdated, it will still be served to the
-	// user because we are prioritizing speed over accuracy. Since the
-	// leaderboard refreshing should take less than a second, the next user to
-	// visit will likey see the refreshed results.
-
-	// prepare data for template
+	// populate template data
 	data := map[string]interface{}{
-		"stravaAuthorizationLink": make_strava_link_to_get_code(),
-		"activityType":            activityType,
-	}
-
-	// pagination
-	if 1 <= pageNum && pageNum < 10 {
-		data["nextPage"] = pageNum + 1
-	}
-	if 1 < pageNum && pageNum <= 10 {
-		data["lastPage"] = pageNum - 1
+		"stravaAuthorizationLink": createStravaAuthorizationLink(),
 	}
 
 	// prepare template and return to user
@@ -56,7 +27,7 @@ func Index(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func make_strava_link_to_get_code() string {
+func createStravaAuthorizationLink() string {
 	params := url.Values{}
 	params.Add("response_type", "code")
 	params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
