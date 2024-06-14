@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+
+	"escapemanhattan/internal/helpers/strava"
 )
 
 type StravaResponse struct {
@@ -61,6 +63,8 @@ func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
 			stravaResponse := getTokensFromCode(code)
 
 			log.Println("> new user response from strava: " + stravaResponse.AccessToken)
+
+			strava.AddNewUser("123")
 
 			// persist new user credentials
 			//strava.AddNewUser(stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)

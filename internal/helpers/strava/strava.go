@@ -1,21 +1,7 @@
 package strava
 
-func AddNewUser() {
+import "log"
 
-}
-
-func DeleteUser() {
-
-}
-
-func updateUserTokens() {
-
-}
-
-func AddActivityDescription() {
-
-}
-
-func refreshUserTokens() {
-
+func AddNewUser(accessToken string) {
+	log.Println(accessToken)
 }
