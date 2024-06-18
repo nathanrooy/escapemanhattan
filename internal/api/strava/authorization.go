@@ -8,9 +8,8 @@ import (
 	"net/url"
 	"os"
 
+	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/helpers/strava"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type StravaResponse struct {
@@ -53,7 +52,7 @@ func getTokensFromCode(code string) StravaResponse {
 	return stravaResponse
 }
 
-func AuthorizationSuccessful(db *pgxpool.Pool, w http.ResponseWriter, r *http.Request) {
+func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
 	log.Println("authorizing new strava user...")
 	if r.Method == "GET" {
 		var code string = r.URL.Query().Get("code")
@@ -67,7 +66,7 @@ func AuthorizationSuccessful(db *pgxpool.Pool, w http.ResponseWriter, r *http.Re
 			stravaResponse := getTokensFromCode(code)
 
 			// persist new user credentials
-			strava.AddNewUser(db, stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
+			strava.AddNewUser(database.Pool, stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
 
 			// route to signup success page
 			return

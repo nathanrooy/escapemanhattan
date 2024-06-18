@@ -2,8 +2,11 @@ package routes
 
 import (
 	"html/template"
+	"log"
 	"net/http"
 	"strconv"
+
+	"escapemanhattan/internal/leaderboard"
 )
 
 func Results(w http.ResponseWriter, r *http.Request) {
@@ -26,6 +29,9 @@ func Results(w http.ResponseWriter, r *http.Request) {
 	// user because we are prioritizing speed over accuracy. Since the
 	// leaderboard refreshing should take less than a second, the next user to
 	// visit will likey see the refreshed results.
+
+	leaderboard.Update()
+	log.Println(leaderboard.LB.Config.LastUpdateTime)
 
 	// prepare data for template
 	data := map[string]interface{}{
