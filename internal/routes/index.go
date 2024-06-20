@@ -8,8 +8,6 @@ import (
 	"os"
 )
 
-// func renderResponse(resultSet, )
-
 func Index(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("> home\n")

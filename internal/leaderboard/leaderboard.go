@@ -26,11 +26,11 @@ type Result struct {
 	EscapeRank          uint64
 	EscapeDistMeters    uint64
 	EscapeTimeSec       uint64
+	EscapeDisplayPath   string
 	ActivityDateTime    string
-	ActivityService     string // strava, garmin, etc...
-	ActivityServiceURL  string
-	ActivityDisplayPath string
-	AthleteServiceURL   string
+	ActivityPlatform    string // strava, garmin, etc...
+	ActivityPlatformURL string
+	AthletePlatformURL  string
 }
 
 // Initialize empty leaderboard

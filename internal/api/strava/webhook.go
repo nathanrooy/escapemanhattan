@@ -2,7 +2,8 @@ package strava
 
 import (
 	"encoding/json"
-    "fmt"
+	"escapemanhattan/internal/helpers/strava"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -11,15 +12,15 @@ import (
 )
 
 type StravaPost struct {
-	AspectType 		string 	`json:"aspect_type"`
-	EventTime  		int64  	`json:"event_time"`
-	ObjectId   		int64  	`json:"object_id"`
-	ObjectType 		string 	`json:"object_type"`
-	OwnerId        	int64  	`json:"owner_id"`
-	SubscriptionId 	int64 	`json:"subscription_id"`
-	Updates struct {
-		Authorized 	string	`json:"authorized"`
-	}						`json:"updates"`
+	AspectType     string `json:"aspect_type"`
+	EventTime      int64  `json:"event_time"`
+	ObjectId       int64  `json:"object_id"`
+	ObjectType     string `json:"object_type"`
+	OwnerId        int64  `json:"owner_id"`
+	SubscriptionId int64  `json:"subscription_id"`
+	Updates        struct {
+		Authorized string `json:"authorized"`
+	} `json:"updates"`
 }
 
 func Webhook(w http.ResponseWriter, r *http.Request) {
@@ -47,12 +48,14 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 	// Process the StravaPost
 	if stravaPost.AspectType == "create" && stravaPost.ObjectType == "activity" {
 		// process latest activity using goroutine
+
+		// Delete strava user when authorization has been removed
 	} else if stravaPost.Updates.Authorized == "false" {
-		// delete user from service using goroutine
+		defer strava.DeleteUser(stravaPost.OwnerId)
 	}
-    
+
 	// return 200 to strava
-    w.WriteHeader(http.StatusOK)
+	w.WriteHeader(http.StatusOK)
 }
 
 func process_webhook_get(w http.ResponseWriter, r *http.Request) {
@@ -60,14 +63,14 @@ func process_webhook_get(w http.ResponseWriter, r *http.Request) {
 	switch isAppSubscribed() {
 	case true:
 		log.Printf("escapemanhattan.fun is already subscribed!\n")
-        w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusOK)
 	case false:
 		log.Printf("performing hub challenge with strava...\n")
 		var hubMode, hubToken string = r.URL.Query().Get("hub.mode"), r.URL.Query().Get("hub.verify_token")
 		if hubMode == "subscribe" && hubToken == os.Getenv("STRAVA_VERIFY_TOKEN") {
 			log.Printf("hub challenge passed!\n")
-            w.Header().Set("Content-Type", "application/json")
-            w.WriteHeader(http.StatusOK)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(fmt.Sprintf("{ \"hub.challenge\":\"%s\" }", r.URL.Query().Get("hub.challenge"))))
 		} else {
 			log.Printf("hub challenge failed, verification tokens do not match.\n")
@@ -85,7 +88,7 @@ func isAppSubscribed() bool {
 	}
 	defer resp.Body.Close()
 
-	body, _  := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(resp.Body)
 	bodyMap := []map[string]interface{}{}
 	_ = json.Unmarshal(body, &bodyMap)
 	if len(bodyMap) == 0 {

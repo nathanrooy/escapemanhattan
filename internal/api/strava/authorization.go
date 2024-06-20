@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"text/template"
 
-	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/helpers/strava"
 )
 
@@ -62,14 +62,32 @@ func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
 
 			return
 		} else {
+
 			// get tokens from Strava
 			stravaResponse := getTokensFromCode(code)
 
 			// persist new user credentials
-			strava.AddNewUser(database.Pool, stravaResponse.Athlete.ID, stravaResponse.AccessToken, stravaResponse.RefreshToken, stravaResponse.ExpiresAt)
+			strava.AddNewUser(
+				stravaResponse.Athlete.ID,
+				stravaResponse.AccessToken,
+				stravaResponse.RefreshToken,
+				stravaResponse.ExpiresAt,
+				stravaResponse.Athlete.FirstName,
+				stravaResponse.Athlete.LastName,
+			)
 
-			// route to signup success page
-			return
+			// prepare template and return to user
+			t, err := template.ParseFiles("web/templates/authorization-successful.html")
+			err = t.Execute(
+				w,
+				map[string]interface{}{
+					"firstName": stravaResponse.Athlete.FirstName,
+					"lastName":  stravaResponse.Athlete.LastName,
+				},
+			)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
 		}
 	}
 }

@@ -2,13 +2,20 @@ package database
 
 import (
 	"context"
+	"crypto/rand"
+	"fmt"
 	"log"
 	"os"
+	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var Pool *pgxpool.Pool = initializePool()
+
+var mutex sync.Mutex
+
+const charset string = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 func initializePool() *pgxpool.Pool {
 
@@ -37,4 +44,51 @@ func initializePool() *pgxpool.Pool {
 		log.Fatal("error connecting to database", err)
 	}
 	return dbPool
+}
+
+// determine the next escape manhattan user id
+func NextEMID() string {
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	// Begin trying to generate a new EMID
+	var emidFinal string
+	var counter int = 0
+	for {
+		// Construct random string
+		emid := make([]byte, 6)
+		rand.Read(emid)
+		for i := range emid {
+			emid[i] = charset[int(emid[i])%len(charset)]
+
+		}
+
+		// query strava users
+		sql := fmt.Sprintf(
+			`select count(*) from %s.subscribers.strava where emid = $1`,
+			os.Getenv("DB_DATABASE"),
+		)
+		row := Pool.QueryRow(context.Background(), sql, emid)
+		var strava_count int = 1
+		err := row.Scan(&strava_count)
+		if err != nil {
+			log.Println("error getting user count: %w", err)
+
+		}
+
+		// Ensure the current escape manhattan id is unique
+		if strava_count == 0 {
+			emidFinal = string(emid)
+			break
+		} else {
+			counter += 1
+		}
+
+		// Safety
+		if counter >= 20 {
+			panic("Unable to generate a unique EMID!")
+		}
+
+	}
+	return emidFinal
 }
