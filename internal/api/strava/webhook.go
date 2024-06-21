@@ -2,13 +2,14 @@ package strava
 
 import (
 	"encoding/json"
-	"escapemanhattan/internal/helpers/strava"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
+
+	"escapemanhattan/internal/helpers/strava"
 )
 
 type StravaPost struct {
@@ -45,9 +46,11 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 		log.Printf("> json error: %v\n", err)
 	}
 
-	// Process the StravaPost
+	// Process the StravaPost but only if it's an "activity" type
 	if stravaPost.AspectType == "create" && stravaPost.ObjectType == "activity" {
-		// process latest activity using goroutine
+
+		// process latest strava user activity
+		defer strava.ProcessNewActivity(stravaPost.OwnerId, stravaPost.ObjectId)
 
 		// Delete strava user when authorization has been removed
 	} else if stravaPost.Updates.Authorized == "false" {

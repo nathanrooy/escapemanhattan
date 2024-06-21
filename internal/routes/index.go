@@ -12,14 +12,14 @@ func Index(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("> home\n")
 
-	// populate template data
-	data := map[string]interface{}{
-		"stravaAuthorizationLink": createStravaAuthorizationLink(),
-	}
-
 	// prepare template and return to user
-	t, err := template.ParseFiles("web/templates/index.html")
-	err = t.Execute(w, data)
+	t, _ := template.ParseFiles("web/templates/index.html")
+	err := t.Execute(
+		w,
+		map[string]interface{}{
+			"stravaAuthorizationLink": createStravaAuthorizationLink(),
+		},
+	)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
