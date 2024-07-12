@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"escapemanhattan/internal/database"
+	"escapemanhattan/internal/geo"
 )
 
 type Tokens struct {
@@ -34,18 +35,36 @@ type Activity struct {
 	}
 }
 
+type Streams struct {
+	LatLng struct {
+		Data         [][2]float64 `json:"data"`
+		SeriesType   string       `json:"series_type"`
+		OriginalSize int64        `json:"original_size"`
+		Resolution   string       `json:"resolution"`
+	} `json:"latlng"`
+	Time struct {
+		Data         []int64 `json:"data"`
+		SeriesType   string  `json:"series_type"`
+		OriginalSize int64   `json:"original_size"`
+		Resolution   string  `json:"resolution"`
+	} `json:"time"`
+}
+
 func AddNewUser(athleteId int64, accessToken string, refreshToken string, expiresAt int64, firstName string, lastName string) {
 	log.Printf("> adding new strava user: %d\n", athleteId)
 
+	// Format the timestamp in the desired SQL format (YYYY-MM-DD HH:MM:SS)
+	joinTimeStamp := time.Now().UTC().Format("2006-01-02 15:04:05")
+
 	// Prepare SQL
 	sql := fmt.Sprintf(
-		`INSERT INTO %s.subscribers.strava (id, emid, first_name, last_name, access_token, refresh_token, expires_at) VALUES($1, $2, $3, $4, $5, $6, $7)`,
+		`INSERT INTO %s.subscribers.strava (id, emid, first_name, last_name, join_datetime, access_token, refresh_token, expires_at) VALUES($1, $2, $3, $4, $5, $6, $7, $8)`,
 		os.Getenv("DB_DATABASE"),
 	)
 
 	// Add new user
 	emid := database.NextEMID()
-	result, err := database.Pool.Exec(context.Background(), sql, athleteId, emid, firstName, lastName, accessToken, refreshToken, expiresAt)
+	result, err := database.Pool.Exec(context.Background(), sql, athleteId, emid, firstName, lastName, joinTimeStamp, accessToken, refreshToken, expiresAt)
 	if err != nil {
 		log.Printf("> db-err: %s\n", err)
 	}
@@ -90,14 +109,14 @@ func updateUserTokens(tokens Tokens) {
 
 	rowsAffected := result.RowsAffected()
 	if rowsAffected == 1 {
-		log.Printf("> successfully updated tokens for strava user \"%v\"\n", tokens.AthleteId)
+		log.Printf("> successfully updated tokens for strava user: %d\n", tokens.AthleteId)
 	} else {
-		log.Printf("> failed to update tokens for strava user \"%v\"\n", tokens.AthleteId)
+		log.Printf("> failed to update tokens for strava user: %d\n", tokens.AthleteId)
 	}
 }
 
 func getUserTokens(athleteId int64) Tokens {
-	log.Printf("> gerring user tokens for strava user: %d", athleteId)
+	log.Printf("> getting user tokens for strava user: %d", athleteId)
 
 	// Get tokens for current user
 	sql := fmt.Sprintf(
@@ -113,58 +132,86 @@ func getUserTokens(athleteId int64) Tokens {
 		log.Println("error getting user count: %w", err)
 	}
 
-	return tokens
-}
-
-func refreshUserTokens(tokens Tokens) Tokens {
-
 	// Check to see if the current tokens are expired
 	if tokens.ExpiresAt > time.Now().Unix() {
 		log.Printf("> current user tokens are still valid\n")
 		return tokens
 	} else {
 		log.Printf("> current user tokens have expired. contacting strava for updated tokens\n")
-
-		// construct call for strava
-		params := url.Values{}
-		params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
-		params.Add("client_secret", os.Getenv("STRAVA_CLIENT_SECRET"))
-		params.Add("refresh_token", tokens.RefreshToken)
-		params.Add("grant_type", "refresh_token")
-
-		// get updated tokens from strava
-		resp, err := http.PostForm("https://www.strava.com/oauth/token", params)
-		if err != nil {
-			log.Printf("error refreshing user tokens from strava")
-		}
-		defer resp.Body.Close()
-
-		// parse response
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			// handle error
-		}
-		var refreshedTokens Tokens
-		err = json.Unmarshal(body, &refreshedTokens)
-		if err != nil {
-			log.Printf("> token unmarshal error: %v", err)
-		}
-		refreshedTokens.AthleteId = tokens.AthleteId
-
-		// persist the updated tokens
-		if refreshedTokens.ExpiresAt > tokens.ExpiresAt {
-			updateUserTokens(tokens)
-		}
-
+		refreshedTokens := refreshUserTokens(tokens)
 		return refreshedTokens
 	}
 }
 
-func getActivity(activityId int64, tokens Tokens) Activity {
-	log.Printf("> getting activity: %d for strava user: %d", activityId, tokens.AthleteId)
+func refreshUserTokens(tokens Tokens) Tokens {
+
+	// construct call for strava
+	params := url.Values{}
+	params.Add("client_id", os.Getenv("STRAVA_CLIENT_ID"))
+	params.Add("client_secret", os.Getenv("STRAVA_CLIENT_SECRET"))
+	params.Add("refresh_token", tokens.RefreshToken)
+	params.Add("grant_type", "refresh_token")
+
+	// get updated tokens from strava
+	resp, err := http.PostForm("https://www.strava.com/oauth/token", params)
+	if err != nil {
+		log.Printf("error refreshing user tokens from strava")
+	}
+	defer resp.Body.Close()
+
+	// parse response
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		// handle error
+	}
+	var refreshedTokens Tokens
+	err = json.Unmarshal(body, &refreshedTokens)
+	if err != nil {
+		log.Printf("> token unmarshal error: %v", err)
+	}
+	refreshedTokens.AthleteId = tokens.AthleteId
+
+	// persist the updated tokens
+	if refreshedTokens.ExpiresAt > tokens.ExpiresAt {
+		updateUserTokens(tokens)
+	}
+
+	return refreshedTokens
+}
+
+// func getActivity(activityId int64, tokens Tokens) Activity {
+// 	log.Printf("> getting activity: %d for strava user: %d", activityId, tokens.AthleteId)
+
+// 	// create a new http request
+// 	req, _ := http.NewRequest("GET", fmt.Sprintf("https://www.strava.com/api/v3/activities/%v", activityId), nil)
+
+// 	// set the authorization header
+// 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %v", tokens.AccessToken))
+
+// 	// send the request
+// 	resp, err := http.DefaultClient.Do(req)
+// 	if err != nil {
+// 		panic(err)
+// 	}
+// 	defer resp.Body.Close()
+
+// 	// Read the response body.
+// 	body, err := io.ReadAll(resp.Body)
+// 	if err != nil {
+// 		panic(err)
+// 	}
+
+// 	// Munge response body.
+// 	var activity Activity
+// 	_ = json.Unmarshal(body, &activity)
+// 	return activity
+// }
+
+func getStream(activityId int64, tokens Tokens) Streams {
+	log.Printf("> getting data streams for activity: %d for strava user: %d", activityId, tokens.AthleteId)
 
 	// create a new http request
-	req, _ := http.NewRequest("GET", fmt.Sprintf("https://www.strava.com/api/v3/activities/%v", activityId), nil)
+	req, _ := http.NewRequest("GET", fmt.Sprintf("https://www.strava.com/api/v3/activities/%d/streams?keys=latlng,time&key_by_type=true", activityId), nil)
 
 	// set the authorization header
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %v", tokens.AccessToken))
@@ -183,32 +230,38 @@ func getActivity(activityId int64, tokens Tokens) Activity {
 	}
 
 	// Munge response body.
-	var activity Activity
-	_ = json.Unmarshal(body, &activity)
-	return activity
+	var streams Streams
+	_ = json.Unmarshal(body, &streams)
+	return streams
 }
 
 func ProcessNewActivity(athleteId int64, activityId int64) {
 
-	log.Printf("> processing new activity: %d from strava user: %d", athleteId, activityId)
+	log.Printf("> processing new activity: %d from strava user: %d", activityId, athleteId)
 
 	// Get user tokens and update if needed.
-	oldTokens := getUserTokens(athleteId)
-	tokens := refreshUserTokens(oldTokens)
-
-	// Persist the latest tokens (if necessary)
-	if tokens.ExpiresAt > oldTokens.ExpiresAt {
-		log.Printf("> persisting updated tokens for strava user: %d", athleteId)
-		updateUserTokens(tokens)
-	}
+	tokens := getUserTokens(athleteId)
 
 	// Get the actual activity from Strava
-	activity := getActivity(activityId, tokens)
+	streams := getStream(activityId, tokens)
 
-	// Compute escapes (if any)
-	log.Printf("> activity title: %s\n", activity.Name)
-	log.Printf("> activity polyline: %s\n", activity.Map.Polyline)
+	// Munge stream data into a usable path
+	var path geo.Path
+	if streams.LatLng.OriginalSize != streams.Time.OriginalSize {
+		log.Printf("> streams are not the same size!")
+	} else {
+		path.Points = make([]geo.Point, streams.LatLng.OriginalSize)
+		for i := range streams.Time.Data {
+			path.Points[i] = geo.Point{
+				Lat:  streams.LatLng.Data[i][0],
+				Lng:  streams.LatLng.Data[i][1],
+				Time: streams.Time.Data[i],
+			}
+		}
+	}
 
-	// Persist original polyline fo
+	// Compute best escape attempt (if any)
+	log.Printf("%v", streams.Time)
 
+	geo.FindBestEscape(path)
 }

@@ -73,7 +73,6 @@ func NextEMID() string {
 		err := row.Scan(&strava_count)
 		if err != nil {
 			log.Println("error getting user count: %w", err)
-
 		}
 
 		// Ensure the current escape manhattan id is unique
@@ -91,4 +90,8 @@ func NextEMID() string {
 
 	}
 	return emidFinal
+}
+
+func PersistEscapeAttempt() {
+
 }

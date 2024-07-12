@@ -55,6 +55,12 @@ func getTokensFromCode(code string) StravaResponse {
 func AuthorizationSuccessful(w http.ResponseWriter, r *http.Request) {
 	log.Println("authorizing new strava user...")
 	if r.Method == "GET" {
+
+		// https://escapemanhattan.fun/api/strava/authorization-successful?state=&error=access_denied
+		if r.URL.Query().Get("error") == "access_denied" {
+			log.Printf("access denied")
+		}
+
 		var code string = r.URL.Query().Get("code")
 		if code == "" {
 			// when we failed to authenticate the new user

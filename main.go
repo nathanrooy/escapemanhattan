@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"escapemanhattan/internal/api/strava"
-	stravaHelpers "escapemanhattan/internal/helpers/strava"
 	"escapemanhattan/internal/leaderboard"
 	"escapemanhattan/internal/routes"
 )
@@ -17,10 +16,10 @@ func main() {
 	leaderboard.Update()
 
 	// DEV
-	stravaHelpers.ProcessNewActivity(3677740, 2728848601)
+	//stravaHelpers.ProcessNewActivity(3677740, 2728848601)
 
 	// Main routes
-	http.HandleFunc("/", routes.Index)
+	http.HandleFunc("/", routes.Index) //
 	http.HandleFunc("/results", routes.Results)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
 
