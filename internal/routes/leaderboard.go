@@ -9,7 +9,7 @@ import (
 	"escapemanhattan/internal/leaderboard"
 )
 
-func Results(w http.ResponseWriter, r *http.Request) {
+func Leaderboard(w http.ResponseWriter, r *http.Request) {
 
 	// Parse out url parameters.
 	urlParams := r.URL.Query()
@@ -48,7 +48,7 @@ func Results(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// prepare template and return to user
-	t, err := template.ParseFiles("web/templates/results.html")
+	t, err := template.ParseFiles("web/templates/leaderboard.html")
 	err = t.Execute(w, data)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

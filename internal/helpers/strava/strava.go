@@ -173,7 +173,7 @@ func refreshUserTokens(tokens Tokens) Tokens {
 
 	// persist the updated tokens
 	if refreshedTokens.ExpiresAt > tokens.ExpiresAt {
-		updateUserTokens(tokens)
+		updateUserTokens(refreshedTokens)
 	}
 
 	return refreshedTokens
@@ -235,7 +235,7 @@ func getStream(activityId int64, tokens Tokens) Streams {
 	return streams
 }
 
-func ProcessNewActivity(athleteId int64, activityId int64) {
+func ProcessNewActivity(athleteId int64, activityId int64) (int64, int64, geo.Path) {
 
 	log.Printf("> processing new activity: %d from strava user: %d", activityId, athleteId)
 
@@ -261,7 +261,18 @@ func ProcessNewActivity(athleteId int64, activityId int64) {
 	}
 
 	// Compute best escape attempt (if any)
-	log.Printf("%v", streams.Time)
+	startTime := time.Now()
+	startIdx, endIdx := geo.FindBestEscape(path)
+	elapsed := time.Since(startTime)
 
-	geo.FindBestEscape(path)
+	// persist results
+	if startIdx != endIdx {
+		log.Printf("> we found an escape attempt!")
+		log.Printf("%d, %d", startIdx, endIdx)
+		log.Printf("Function execution time: %0.4f", float64(elapsed.Seconds()))
+	}
+
+	// render results
+	return startIdx, endIdx, path
+
 }

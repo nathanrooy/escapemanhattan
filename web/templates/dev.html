@@ -1,0 +1,79 @@
+<html lang="en">
+<head>
+
+    <title>{{ .Title }}</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+		html, body {
+			height: 100%;
+			margin: 0;
+            background-color: #A8A196;
+		}
+		.leaflet-container {
+			height: 400px;
+			width: 600px;
+			max-width: 100%;
+			max-height: 100%;
+		}
+	</style>
+
+</head>
+
+<body>
+    <div id="map" style="width: 600px; height: 400px;"></div>
+    <script>
+
+        // geojson style helper function
+        const style = (feature) => {
+            if (feature.properties.type == 'escape_path') {
+                return {
+                    color: "#FE0000",
+                    weight: 3,
+                    fillOpacity: 1,
+                    zIndex: 500
+                }
+            }
+            else {
+                return {
+                    color: "#A8A196",
+                    weight: 3,
+                    fillOpacity: 1,
+                    zIndex: 100
+                }
+            }
+        };
+
+        // escape attempts in geojson spec
+        const escapeGeoJSON = {{ .GeoJSON }};
+        
+        // style the escape attempts
+        const escapeAttempts = L.geoJSON(escapeGeoJSON, {
+            style:style,
+        });
+
+        // specify the background tiles
+        const tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+            maxZoom: 16
+        });
+
+        // establish leaflet map
+        const map = L.map('map', {
+            center: [40.81, -73.96],
+            zoom: 11,
+            minZoom:6,
+            layers: [escapeAttempts, tiles]
+        });
+
+        // fit map to current screen size
+        map.fitBounds(escapeAttempts.getBounds());
+
+        // add fullscreen control
+        map.addControl(new L.Control.Fullscreen());
+
+    </script>
+</body>
+
+</html>

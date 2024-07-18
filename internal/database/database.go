@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"escapemanhattan/internal/geo"
 )
 
 var Pool *pgxpool.Pool = initializePool()
@@ -55,7 +57,7 @@ func NextEMID() string {
 	var emidFinal string
 	var counter int = 0
 	for {
-		// Construct random string
+		// construct random string
 		emid := make([]byte, 6)
 		rand.Read(emid)
 		for i := range emid {
@@ -92,6 +94,13 @@ func NextEMID() string {
 	return emidFinal
 }
 
-func PersistEscapeAttempt() {
+func PersistEscape(platform string, platformId string, activityId string, path geo.Path, startIdx int64, endIdx int64) {
+
+	// compute distance
+	// compute duration
+
+}
+
+func GetEscape() {
 
 }

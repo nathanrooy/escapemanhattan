@@ -105,12 +105,12 @@ func pointInPolygon(point Point, polygon Polygon) bool {
 }
 
 // change path to path pointer
-func FindBestEscape(path Path) {
+func FindBestEscape(path Path) (int64, int64) {
 	var escapeStartIdx int64
 	var escapeInProgress bool = false
 
-	// cycle through each point in activity and precompute whether it
-	// it is inside or outside of manhattan
+	// cycle through each point in activity and precompute whether it is inside
+	// or outside of manhattan
 	var isInside = make([]bool, len(path.Points))
 	for i := range path.Points {
 		isInside[i] = pointInPolygon(path.Points[i], geoFence)
@@ -118,8 +118,8 @@ func FindBestEscape(path Path) {
 
 	// iterate through each point in activity and find the best escape
 	var bestEscapeDistance float64 = 0
-	var bestEscapeStartIdx int64
-	var bestEscapeEndIdx int64
+	var bestEscapeStartIdx int64 = 0
+	var bestEscapeEndIdx int64 = 0
 	for i := int64(1); i < int64(len(path.Points)); i++ {
 
 		// only comute additional metrics after the path has escaped manhattan
@@ -147,7 +147,6 @@ func FindBestEscape(path Path) {
 						bestEscapeEndIdx = i
 					}
 				}
-
 			}
 
 		} else {
@@ -156,11 +155,12 @@ func FindBestEscape(path Path) {
 	}
 
 	log.Printf("best escape:\n")
-	log.Printf("    start position: (%f, %f)", path.Points[escapeStartIdx].Lng, path.Points[escapeStartIdx].Lat)
-	log.Printf("      end position: (%f, %f)", path.Points[bestEscapeEndIdx].Lng, path.Points[bestEscapeEndIdx].Lat)
+	log.Printf("    start position: (%f, %f)", path.Points[escapeStartIdx].Lat, path.Points[escapeStartIdx].Lng)
+	log.Printf("      end position: (%f, %f)", path.Points[bestEscapeEndIdx].Lat, path.Points[bestEscapeEndIdx].Lng)
 	log.Printf("          distance: %0.2f", bestEscapeDistance)
 	log.Printf("          duration: %0.2f (hours)", float64(path.Points[bestEscapeEndIdx].Time-path.Points[bestEscapeStartIdx].Time)/3600)
 
+	return bestEscapeStartIdx, bestEscapeEndIdx
 }
 
 // 	// iterate through the entire path (starting with the second point)

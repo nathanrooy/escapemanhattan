@@ -15,13 +15,13 @@ func main() {
 	// Populate leaderboard with results
 	leaderboard.Update()
 
-	// DEV
-	//stravaHelpers.ProcessNewActivity(3677740, 2728848601)
-
 	// Main routes
-	http.HandleFunc("/", routes.Index) //
-	http.HandleFunc("/results", routes.Results)
+	http.HandleFunc("/", routes.Index)
+	http.HandleFunc("/leaderboard", routes.Leaderboard)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
+
+	// local development only
+	//http.HandleFunc("/dev", routes.Dev)
 
 	// Strava integration
 	http.HandleFunc("/api/strava/webhook", strava.Webhook)
