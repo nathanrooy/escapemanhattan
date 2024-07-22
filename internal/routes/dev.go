@@ -37,11 +37,16 @@ func Dev(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("> dev\n")
 
-	var activityId int64 = 2728848601
-	var athleteId int64 = 3677740
+	temp := strava.StravaPost{
+		ObjectId: 2728848601,
+		OwnerId:  3677740,
+	}
 
 	// processess "new" activity
-	startIdx, endIdx, path := strava.ProcessNewActivity(athleteId, activityId)
+	escapeAttempt := strava.ProcessNewActivity(temp)
+
+	// persist escape attempt
+	log.Printf("%v", escapeAttempt)
 
 	// construct geojson feature
 	geojsonFeature := map[string]interface{}{
@@ -53,9 +58,9 @@ func Dev(w http.ResponseWriter, r *http.Request) {
 			},
 		},
 		"features": []map[string]interface{}{
-			createLineString(path.Points[:startIdx+1], "pathid=123", "escape_extra"),
-			createLineString(path.Points[endIdx-1:], "pathid=123", "escape_extra"),
-			createLineString(path.Points[startIdx:endIdx], "pathid=123", "escape_path"),
+			createLineString(escapeAttempt.Path.Points[:escapeAttempt.StartIdx+1], "pathid=123", "escape_extra"),
+			createLineString(escapeAttempt.Path.Points[escapeAttempt.EndIdx-1:], "pathid=123", "escape_extra"),
+			createLineString(escapeAttempt.Path.Points[escapeAttempt.StartIdx:escapeAttempt.EndIdx], "pathid=123", "escape_path"),
 		},
 	}
 
@@ -69,8 +74,8 @@ func Dev(w http.ResponseWriter, r *http.Request) {
 	// prepare data for template
 	data := map[string]interface{}{
 		"Title":      "DEV",
-		"ActivityId": activityId,
-		"AthleteId":  athleteId,
+		"ActivityId": escapeAttempt.PlatformActivityId,
+		"AthleteId":  escapeAttempt.PlatformAthleteId,
 		"GeoJSON":    template.JS(string(geoJSON)),
 	}
 

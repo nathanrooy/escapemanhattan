@@ -94,10 +94,22 @@ func NextEMID() string {
 	return emidFinal
 }
 
-func PersistEscape(platform string, platformId string, activityId string, path geo.Path, startIdx int64, endIdx int64) {
+func SaveEscape(platform string, platformId string, activityId string, path geo.Path, startIdx int64, endIdx int64) {
 
+	// platform
+	// platform_user_id
+	// platform_activity_id
 	// compute distance
 	// compute duration
+	//
+	// case platform
+	// "strava"
+	// "garmin"
+	// activity type (running biking)
+
+}
+
+func DeleteEscape() {
 
 }
 

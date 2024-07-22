@@ -22,19 +22,6 @@ type Tokens struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-type Activity struct {
-	Name      string
-	Id        int64
-	Manual    bool
-	StartDate string
-	Trainer   bool
-	Type      string
-	Map       struct {
-		Id       string
-		Polyline string
-	}
-}
-
 type Streams struct {
 	LatLng struct {
 		Data         [][2]float64 `json:"data"`
@@ -48,6 +35,18 @@ type Streams struct {
 		OriginalSize int64   `json:"original_size"`
 		Resolution   string  `json:"resolution"`
 	} `json:"time"`
+}
+
+type StravaPost struct {
+	AspectType     string `json:"aspect_type"`
+	EventTime      int64  `json:"event_time"`
+	ObjectId       int64  `json:"object_id"`
+	ObjectType     string `json:"object_type"`
+	OwnerId        int64  `json:"owner_id"`
+	SubscriptionId int64  `json:"subscription_id"`
+	Updates        struct {
+		Authorized string `json:"authorized"`
+	} `json:"updates"`
 }
 
 func AddNewUser(athleteId int64, accessToken string, refreshToken string, expiresAt int64, firstName string, lastName string) {
@@ -235,15 +234,15 @@ func getStream(activityId int64, tokens Tokens) Streams {
 	return streams
 }
 
-func ProcessNewActivity(athleteId int64, activityId int64) (int64, int64, geo.Path) {
+func ProcessNewActivity(activity StravaPost) geo.Escape {
 
-	log.Printf("> processing new activity: %d from strava user: %d", activityId, athleteId)
+	log.Printf("> processing new activity: %d from strava user: %d", activity.ObjectId, activity.OwnerId)
 
 	// Get user tokens and update if needed.
-	tokens := getUserTokens(athleteId)
+	tokens := getUserTokens(activity.OwnerId)
 
 	// Get the actual activity from Strava
-	streams := getStream(activityId, tokens)
+	streams := getStream(activity.ObjectId, tokens)
 
 	// Munge stream data into a usable path
 	var path geo.Path
@@ -262,17 +261,25 @@ func ProcessNewActivity(athleteId int64, activityId int64) (int64, int64, geo.Pa
 
 	// Compute best escape attempt (if any)
 	startTime := time.Now()
-	startIdx, endIdx := geo.FindBestEscape(path)
+	escapeAttempt := geo.FindBestEscape(path)
 	elapsed := time.Since(startTime)
 
-	// persist results
-	if startIdx != endIdx {
+	// If an actual escape attempt has been found, do some more processing
+	if escapeAttempt.StartIdx != escapeAttempt.EndIdx {
+
+		// add some additional details to the escape attempt object
+		escapeAttempt.Platform = "strava"
+		escapeAttempt.PlatformActivityId = string(activity.ObjectId)
+		escapeAttempt.PlatformAthleteId = string(activity.OwnerId)
+		escapeAttempt.Polyline = geo.EncodePolyline(escapeAttempt.Path.Points)
+
+		// persist results
 		log.Printf("> we found an escape attempt!")
-		log.Printf("%d, %d", startIdx, endIdx)
+		log.Printf("%d, %d, %0.2f", escapeAttempt.StartIdx, escapeAttempt.EndIdx, escapeAttempt.Distance)
 		log.Printf("Function execution time: %0.4f", float64(elapsed.Seconds()))
+
 	}
 
-	// render results
-	return startIdx, endIdx, path
-
+	// munge into escape object and return
+	return escapeAttempt
 }

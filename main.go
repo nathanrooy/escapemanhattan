@@ -20,7 +20,7 @@ func main() {
 	http.HandleFunc("/leaderboard", routes.Leaderboard)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
 
-	// local development only
+	// local dev/debug only
 	//http.HandleFunc("/dev", routes.Dev)
 
 	// Strava integration

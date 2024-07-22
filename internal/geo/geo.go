@@ -60,16 +60,18 @@ func isCCW(polygon Polygon) bool {
 }
 
 // find the shortest distance from a point to a polygon
-func distanceFromManhattan(point Point, poly Polygon) float64 {
+func distanceFromManhattan(point Point, poly Polygon) (float64, int64) {
 	var dist float64 = 0
 	var shortestDist float64 = Haversine(point, poly.Perimeter[0])
+	var shortestIdx int64
 	for i := 1; i < len(poly.Perimeter); i++ {
 		dist = Haversine(point, poly.Perimeter[i])
 		if dist < shortestDist {
 			shortestDist = dist
+			shortestIdx = int64(i)
 		}
 	}
-	return shortestDist
+	return shortestDist, shortestIdx
 }
 
 // change polygon to polygon pointer
@@ -105,28 +107,28 @@ func pointInPolygon(point Point, polygon Polygon) bool {
 }
 
 // change path to path pointer
-func FindBestEscape(path Path) (int64, int64) {
+func FindBestEscape(path Path) Escape {
 	var escapeStartIdx int64
 	var escapeInProgress bool = false
 
 	// cycle through each point in activity and precompute whether it is inside
 	// or outside of manhattan
-	var isInside = make([]bool, len(path.Points))
 	for i := range path.Points {
-		isInside[i] = pointInPolygon(path.Points[i], geoFence)
+		path.Points[i].InsidePolygon = pointInPolygon(path.Points[i], geoFence)
 	}
 
 	// iterate through each point in activity and find the best escape
 	var bestEscapeDistance float64 = 0
 	var bestEscapeStartIdx int64 = 0
 	var bestEscapeEndIdx int64 = 0
+	var bestEscapeGeoFenceIdx int64
 	for i := int64(1); i < int64(len(path.Points)); i++ {
 
 		// only comute additional metrics after the path has escaped manhattan
-		if isInside[i] == false {
+		if path.Points[i].InsidePolygon == false {
 
 			// determine if this is the starting point of the escape (crosses geofence)
-			if isInside[i-1] == true && isInside[i] == false {
+			if path.Points[i-1].InsidePolygon == true && path.Points[i].InsidePolygon == false {
 
 				// when a geofence exit is detected, set some initial escape values
 				escapeStartIdx = i + 1
@@ -140,11 +142,12 @@ func FindBestEscape(path Path) (int64, int64) {
 				if path.Points[i].Time-path.Points[escapeStartIdx].Time <= 86400 {
 
 					// compare current escape metrics against best known attempt
-					currentEscapeDistance := distanceFromManhattan(path.Points[i], geoFence)
+					currentEscapeDistance, geoFenceContactIdx := distanceFromManhattan(path.Points[i], geoFence)
 					if currentEscapeDistance > bestEscapeDistance {
 						bestEscapeDistance = currentEscapeDistance
 						bestEscapeStartIdx = escapeStartIdx
 						bestEscapeEndIdx = i
+						bestEscapeGeoFenceIdx = geoFenceContactIdx
 					}
 				}
 			}
@@ -160,7 +163,15 @@ func FindBestEscape(path Path) (int64, int64) {
 	log.Printf("          distance: %0.2f", bestEscapeDistance)
 	log.Printf("          duration: %0.2f (hours)", float64(path.Points[bestEscapeEndIdx].Time-path.Points[bestEscapeStartIdx].Time)/3600)
 
-	return bestEscapeStartIdx, bestEscapeEndIdx
+	// munge into Escape object and return
+	return Escape{
+		Distance:           bestEscapeDistance,
+		Duration:           path.Points[bestEscapeEndIdx].Time - path.Points[bestEscapeStartIdx].Time,
+		Path:               path,
+		StartIdx:           bestEscapeStartIdx,
+		EndIdx:             bestEscapeEndIdx,
+		GeoFenceContactIdx: bestEscapeGeoFenceIdx,
+	}
 }
 
 // 	// iterate through the entire path (starting with the second point)

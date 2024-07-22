@@ -12,18 +12,6 @@ import (
 	"escapemanhattan/internal/helpers/strava"
 )
 
-type StravaPost struct {
-	AspectType     string `json:"aspect_type"`
-	EventTime      int64  `json:"event_time"`
-	ObjectId       int64  `json:"object_id"`
-	ObjectType     string `json:"object_type"`
-	OwnerId        int64  `json:"owner_id"`
-	SubscriptionId int64  `json:"subscription_id"`
-	Updates        struct {
-		Authorized string `json:"authorized"`
-	} `json:"updates"`
-}
-
 func Webhook(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "POST":
@@ -40,7 +28,7 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Unmarshal the json body into a StravaPost data type.
-	var stravaPost StravaPost
+	var stravaPost strava.StravaPost
 	err = json.Unmarshal(body, &stravaPost)
 	if err != nil {
 		log.Printf("> json error: %v\n", err)
@@ -50,7 +38,7 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 	if stravaPost.AspectType == "create" && stravaPost.ObjectType == "activity" {
 
 		// process latest strava user activity
-		defer strava.ProcessNewActivity(stravaPost.OwnerId, stravaPost.ObjectId)
+		defer strava.ProcessNewActivity(stravaPost)
 
 		// Delete strava user when authorization has been removed
 	} else if stravaPost.Updates.Authorized == "false" {
