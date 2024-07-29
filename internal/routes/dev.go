@@ -6,7 +6,9 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"strconv"
 
+	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/geo"
 	"escapemanhattan/internal/helpers/strava"
 )
@@ -43,10 +45,26 @@ func Dev(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// processess "new" activity
-	escapeAttempt := strava.ProcessNewActivity(temp)
+	//escapeAttempt := strava.ProcessNewActivity(temp)
 
-	// persist escape attempt
-	log.Printf("%v", escapeAttempt)
+	// get EMID
+	EMID, _ := database.GetEMID(strconv.FormatInt(temp.OwnerId, 10), "strava")
+
+	// persist results
+	//database.SaveEscape(escapeAttempt)
+
+	// Get previously processed activity
+	escapeAttempt := database.GetEscape(EMID, "2728848601")
+
+	// Munge polyline string back to an array of points
+	coords := geo.DecodePolyline(escapeAttempt.Polyline)
+	escapeAttempt.Path.Points = make([]geo.Point, len(coords))
+	for i := range coords {
+		escapeAttempt.Path.Points[i] = geo.Point{
+			Lat: coords[i][0],
+			Lng: coords[i][1],
+		}
+	}
 
 	// construct geojson feature
 	geojsonFeature := map[string]interface{}{

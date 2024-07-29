@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"time"
 
 	"escapemanhattan/internal/database"
@@ -269,17 +270,33 @@ func ProcessNewActivity(activity StravaPost) geo.Escape {
 
 		// add some additional details to the escape attempt object
 		escapeAttempt.Platform = "strava"
-		escapeAttempt.PlatformActivityId = string(activity.ObjectId)
-		escapeAttempt.PlatformAthleteId = string(activity.OwnerId)
+		escapeAttempt.PlatformActivityId = strconv.FormatInt(activity.ObjectId, 10)
+		escapeAttempt.PlatformAthleteId = strconv.FormatInt(activity.OwnerId, 10)
 		escapeAttempt.Polyline = geo.EncodePolyline(escapeAttempt.Path.Points)
+		// escapeAttempt.Date = activity.EventTime
+		escapeAttempt.Date = "2024-01-01"
+		// case when sport = "ride":
+		escapeAttempt.ActivityType = "bike"
 
 		// persist results
 		log.Printf("> we found an escape attempt!")
-		log.Printf("%d, %d, %0.2f", escapeAttempt.StartIdx, escapeAttempt.EndIdx, escapeAttempt.Distance)
+		log.Printf("%d, %d, %0.2f", escapeAttempt.StartIdx, escapeAttempt.EndIdx, escapeAttempt.DistanceMeters)
 		log.Printf("Function execution time: %0.4f", float64(elapsed.Seconds()))
 
 	}
 
-	// munge into escape object and return
+	// persist new escape attempt
+
+	// determine if the new escape attempt requires a leaderboard update
+	// switch escapeAttempt.ActivityType {
+	// case "bike":
+	// 	if escapeAttempt.DistanceMeters > leaderboard.bike.results[leaderboard.bike.results.length - 1].DistanceMeters {
+	// 		// update the leaderboard
+	// 	}
+	// case "run":
+	// 	if
+	// }
+
+	// return escape object (dev only)
 	return escapeAttempt
 }

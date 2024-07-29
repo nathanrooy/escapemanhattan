@@ -16,16 +16,19 @@ type Polygon struct {
 }
 
 type Escape struct {
+	EMID               string
 	Path               Path
 	Polyline           string
 	Date               string
-	Duration           int64
-	Distance           float64
+	DurationSeconds    int64
+	DistanceMeters     float64
 	GeoFenceContactIdx int64
 	StartIdx           int64
 	EndIdx             int64
 	Platform           string
 	PlatformAthleteId  string
 	PlatformActivityId string
-	Sport              string
+	ActivityType       string
+	FirstName          string
+	LastName           string
 }

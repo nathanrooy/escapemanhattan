@@ -165,8 +165,8 @@ func FindBestEscape(path Path) Escape {
 
 	// munge into Escape object and return
 	return Escape{
-		Distance:           bestEscapeDistance,
-		Duration:           path.Points[bestEscapeEndIdx].Time - path.Points[bestEscapeStartIdx].Time,
+		DistanceMeters:     bestEscapeDistance,
+		DurationSeconds:    path.Points[bestEscapeEndIdx].Time - path.Points[bestEscapeStartIdx].Time,
 		Path:               path,
 		StartIdx:           bestEscapeStartIdx,
 		EndIdx:             bestEscapeEndIdx,

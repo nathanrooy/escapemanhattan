@@ -2,12 +2,23 @@ package routes
 
 import (
 	"html/template"
-	"log"
 	"net/http"
 	"strconv"
-
-	"escapemanhattan/internal/leaderboard"
 )
+
+type CachedPage struct {
+	HTML       string
+	LastUpdate int64
+}
+
+type LeaderboardCache struct {
+	Bike struct {
+		Page []CachedPage
+	}
+	Run struct {
+		Page []CachedPage
+	}
+}
 
 func Leaderboard(w http.ResponseWriter, r *http.Request) {
 
@@ -24,14 +35,17 @@ func Leaderboard(w http.ResponseWriter, r *http.Request) {
 		pageNum = 1
 	}
 
-	// Refresh leaderboard (if necessary)
-	// note that if the leaderboard is outdated, it will still be served to the
-	// user because we are prioritizing speed over accuracy. Since the
-	// leaderboard refreshing should take less than a second, the next user to
-	// visit will likey see the refreshed results.
+	// Check leaderboard cache against latest leaderboard results
+	// switch activityType {
+	// case "bike":
+	// 	if leaderboard.bike.page[pageNum].LastUpdate < LB.bike.LastUpdate
+	// }
 
-	leaderboard.Update()
-	log.Println(leaderboard.LB.Config.LastUpdateTime)
+	//leaderboard.Update()
+	//log.Println(leaderboard.LB.Config.LastUpdateTime)
+
+	// dev
+	//getTopEscapes(100, "bike")
 
 	// prepare data for template
 	data := map[string]interface{}{

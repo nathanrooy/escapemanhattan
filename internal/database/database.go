@@ -94,25 +94,183 @@ func NextEMID() string {
 	return emidFinal
 }
 
-func SaveEscape(platform string, platformId string, activityId string, path geo.Path, startIdx int64, endIdx int64) {
+func GetEMID(athleteId string, platform string) (string, error) {
+	var sql, emid string
+	switch platform {
+	case "strava":
+		sql = fmt.Sprintf(
+			`select emid from %s.subscribers.%s where id = $1 limit 1`,
+			os.Getenv("DB_DATABASE"),
+			platform,
+		)
+	}
+	err := Pool.QueryRow(context.Background(), sql, athleteId).Scan(&emid)
+	if err != nil {
+		log.Println("> Error:", err)
+	}
+	return emid, err
+}
 
-	// platform
-	// platform_user_id
-	// platform_activity_id
-	// compute distance
-	// compute duration
-	//
-	// case platform
-	// "strava"
-	// "garmin"
-	// activity type (running biking)
+func saveEscapeDetails(escape geo.Escape) {
 
+	sql := fmt.Sprintf(
+		`INSERT INTO %s.escapes.details 
+		(
+			emid,
+			activity_id,
+			activity_date,
+			activity_type,
+			activity_platform,
+			start_idx,
+			end_idx,
+			geofence_contact_idx,
+			distance_meters,
+			duration_seconds
+		)
+		VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		ON CONFLICT (emid, activity_id) DO UPDATE SET 
+		activity_date = $3,
+		activity_type = $4,
+		activity_platform = $5,
+		start_idx = $6,
+		end_idx = $7,
+		geofence_contact_idx = $8,
+		distance_meters = $9,
+		duration_seconds = $10`,
+		os.Getenv("DB_DATABASE"),
+	)
+
+	result, err := Pool.Exec(
+		context.Background(),
+		sql,
+		escape.EMID,
+		escape.PlatformActivityId,
+		escape.Date,
+		escape.ActivityType,
+		escape.Platform,
+		escape.StartIdx,
+		escape.EndIdx,
+		escape.GeoFenceContactIdx,
+		escape.DistanceMeters,
+		escape.DurationSeconds,
+	)
+
+	if err != nil {
+		log.Printf("error: %s\n", err)
+	}
+
+	rowsAffected := result.RowsAffected()
+	if rowsAffected == 1 {
+		log.Printf("> successfully added escape details for emid: %s (activity: %s - %s)",
+			escape.EMID,
+			escape.PlatformActivityId,
+			escape.Platform,
+		)
+	} else {
+		log.Printf(
+			"> failed to add escape details for emid: %s (activity: %s - %s)",
+			escape.EMID,
+			escape.PlatformActivityId,
+			escape.Platform,
+		)
+	}
+}
+
+func saveEscapePath(escape geo.Escape) {
+
+	sql := fmt.Sprintf(
+		`INSERT INTO %s.escapes.paths
+		(
+			emid,
+			activity_id,
+			polyline
+		)
+		VALUES($1, $2, $3)
+		ON CONFLICT (emid, activity_id) DO UPDATE SET 
+		polyline = $3`,
+		os.Getenv("DB_DATABASE"),
+	)
+
+	result, err := Pool.Exec(
+		context.Background(),
+		sql,
+		escape.EMID,
+		escape.PlatformActivityId,
+		escape.Polyline,
+	)
+
+	if err != nil {
+		log.Printf("error: %s\n", err)
+	}
+
+	rowsAffected := result.RowsAffected()
+	if rowsAffected == 1 {
+		log.Printf("> successfully added escape path for emid: %s (activity: %s - %s)",
+			escape.EMID,
+			escape.PlatformActivityId,
+			escape.Platform,
+		)
+	} else {
+		log.Printf(
+			"> failed to add escape path for emid: %s (activity: %s - %s)",
+			escape.EMID,
+			escape.PlatformActivityId,
+			escape.Platform,
+		)
+	}
+
+}
+
+func SaveEscape(escape geo.Escape) {
+	saveEscapeDetails(escape)
+	saveEscapePath(escape)
+}
+
+func GetEscape(emid string, activityId string) geo.Escape {
+	sql := fmt.Sprintf(`
+		select
+			emid,
+			activity_id,
+			to_char(activity_date, 'YYYY-MM-DD') as activity_date,
+			activity_type,
+			activity_platform,
+			start_idx,
+			end_idx,
+			geofence_contact_idx,
+			distance_meters,
+			duration_seconds,
+			polyline
+		from %s. escapes.details
+		inner join escapes.paths using(emid, activity_id)
+		where activity_id = $1
+		and emid = $2`,
+		os.Getenv("DB_DATABASE"),
+	)
+
+	result := Pool.QueryRow(context.Background(), sql, activityId, emid)
+
+	var escape geo.Escape
+	err := result.Scan(
+		&escape.EMID,
+		&escape.PlatformActivityId,
+		&escape.Date,
+		&escape.ActivityType,
+		&escape.Platform,
+		&escape.StartIdx,
+		&escape.EndIdx,
+		&escape.GeoFenceContactIdx,
+		&escape.DistanceMeters,
+		&escape.DurationSeconds,
+		&escape.Polyline,
+	)
+
+	if err != nil {
+		log.Println("error:", err)
+	}
+
+	return escape
 }
 
 func DeleteEscape() {
-
-}
-
-func GetEscape() {
 
 }
