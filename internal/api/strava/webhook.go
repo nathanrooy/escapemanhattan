@@ -27,26 +27,31 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 		log.Printf("read error: %v\n", err)
 	}
 
-	// Unmarshal the json body into a StravaPost data type.
+	// unmarshal the json body into a StravaPost data type.
 	var stravaPost strava.StravaPost
 	err = json.Unmarshal(body, &stravaPost)
 	if err != nil {
 		log.Printf("> json error: %v\n", err)
 	}
 
-	// Process the StravaPost but only if it's an "activity" type
+	// return 200 to strava
+	w.WriteHeader(http.StatusOK)
+
 	if stravaPost.AspectType == "create" && stravaPost.ObjectType == "activity" {
+
+		// get additional details such as first and last name, sport, etc...
+
+		// update first and last name
 
 		// process latest strava user activity
 		defer strava.ProcessNewActivity(stravaPost)
 
-		// Delete strava user when authorization has been removed
 	} else if stravaPost.Updates.Authorized == "false" {
+
+		// delete strava user when authorization has been removed
 		defer strava.DeleteUser(stravaPost.OwnerId)
 	}
 
-	// return 200 to strava
-	w.WriteHeader(http.StatusOK)
 }
 
 func process_webhook_get(w http.ResponseWriter, r *http.Request) {

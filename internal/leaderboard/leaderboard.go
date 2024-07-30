@@ -1,10 +1,11 @@
-package leaderbaord
+package leaderboard
 
 import (
 	"context"
 	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/geo"
 	"log"
+	"time"
 )
 
 type Leaderboard struct {
@@ -18,16 +19,17 @@ type Leaderboard struct {
 	}
 }
 
-// Initialize empty leaderboard
-// var LB Leaderboard
+// Initialize empty leaderboard object
+var LB Leaderboard
 
-// func Update() {
-// 	if LB.Bike.ExpiresAt < time.Now().Unix() {
-// 		log.Println("Update bike leaderboard")
-// 	}
-// }
+func Update() {
+	log.Println("> updating leaderboard...")
+	LB.Bike.Results = getTopEscapes(100, "bike")
+	LB.Bike.LastUpdate = time.Now().Unix()
+	log.Println("> finished updating leaderboard!")
+}
 
-func getTopEscapes(n int64, sport string) {
+func getTopEscapes(n int64, sport string) []geo.Escape {
 	sql := `
 		with all_escapes as (
 			select
@@ -109,7 +111,5 @@ func getTopEscapes(n int64, sport string) {
 
 		i++
 	}
-
-	log.Printf("%v", results)
-
+	return results
 }

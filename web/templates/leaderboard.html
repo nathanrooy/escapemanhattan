@@ -5,21 +5,24 @@
 
 <!-- opposite activity -->
 {{ if eq .activityType "bike" }}
-<a href="/leaderboard?&type=run&page={{ .pageNum }}">RUN</a>
+<a href="/leaderboard?type=run&page={{ .pageNum }}">RUN</a>
 {{ else }}
-<a href="/leaderboard?&type=bike&page={{ .pageNum }}">BIKE</a>
+<a href="/leaderboard?type=bike&page={{ .pageNum }}">BIKE</a>
 {{ end }}
+
+<!-- results table -->
+ 
 
 <!-- pagination: last page -->
 {{ if  .lastPage }}
-<p><a href="/leaderboard?&type={{.activityType}}&page={{ .lastPage }}">last page</a></p>
+<p><a href="/leaderboard?type={{.activityType}}&page={{ .lastPage }}">last page</a></p>
 {{ else }}
 <p>none</p>
 {{ end }}
 
 <!-- pagiantion: next page -->
 {{ if  .nextPage }}
-<p><a href="/leaderboard?&type={{.activityType}}&page={{ .nextPage }}">next page</a></p>
+<p><a href="/leaderboard?type={{.activityType}}&page={{ .nextPage }}">next page</a></p>
 {{ else }}
 <p>none</p>
 {{ end }}

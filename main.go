@@ -6,16 +6,21 @@ import (
 	"os"
 
 	"escapemanhattan/internal/api/strava"
+	"escapemanhattan/internal/leaderboard"
 	"escapemanhattan/internal/routes"
 )
 
 func main() {
 
 	// Populate leaderboard with results
-	//leaderboard.Update()
+	leaderboard.Update()
+
+	// Initialize leaderboard cache
+	routes.InitializeLeaderboardCache()
 
 	// Main routes
 	http.HandleFunc("/", routes.Index)
+	http.HandleFunc("/athlete/", routes.Athlete)
 	http.HandleFunc("/leaderboard", routes.Leaderboard)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
 
