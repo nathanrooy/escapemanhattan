@@ -287,7 +287,10 @@ func ProcessNewActivity(activity StravaPost) geo.Escape {
 
 	// persist new escape attempt
 
-	// determine if the new escape attempt requires a leaderboard update
+	// if the current escape falls in the top 100 escapes
+	// update the leaderboard
+	// leaderboard.lock()
+
 	// switch escapeAttempt.ActivityType {
 	// case "bike":
 	// 	if escapeAttempt.DistanceMeters > leaderboard.bike.results[leaderboard.bike.results.length - 1].DistanceMeters {

@@ -20,9 +20,24 @@ func parseEMID(path string) (string, error) {
 	}
 }
 
-func getAthleteResults(emid string) {
-	// sql := ``
+func getAthleteResults(emid string, sport string) {
+	sql := `
+		with personal_bests as (
+			select *
+			from escapes.details
+			where emid = $1
+			and activity_type = $2
+			order by distance_meters desc
+			limit 100
+		),
 
+		final as (
+			selcect *
+			from personal_bests
+			inner join escapes.paths using(emid, activity_id)
+		)`
+
+	log.Printf("> %v", sql)
 }
 
 func Athlete(w http.ResponseWriter, r *http.Request) {

@@ -5,10 +5,12 @@ import (
 	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/geo"
 	"log"
+	"sync"
 	"time"
 )
 
 type Leaderboard struct {
+	sync.Mutex
 	Bike struct {
 		LastUpdate int64
 		Results    []geo.Escape
@@ -23,6 +25,9 @@ type Leaderboard struct {
 var LB Leaderboard
 
 func Update() {
+	LB.Lock()
+	defer LB.Unlock()
+
 	log.Println("> updating leaderboard...")
 	LB.Bike.Results = getTopEscapes(100, "bike")
 	LB.Bike.LastUpdate = time.Now().Unix()
@@ -84,6 +89,7 @@ func getTopEscapes(n int64, sport string) []geo.Escape {
 	var results = make([]geo.Escape, n)
 	i := 0
 	for rows.Next() {
+		log.Printf("> leaderboard - row: %d", i)
 		rows.Scan(
 			&results[i].EMID,
 			&results[i].PlatformActivityId,
@@ -98,6 +104,13 @@ func getTopEscapes(n int64, sport string) []geo.Escape {
 			&results[i].LastName,
 			&results[i].Polyline,
 		)
+
+		// sanity check
+		if i > 0 {
+			if results[i].DistanceMeters <= results[i+1].DistanceMeters {
+				panic("bad ordering from database!")
+			}
+		}
 
 		// munge polyline string back to an array of points
 		coords := geo.DecodePolyline(results[i].Polyline)
