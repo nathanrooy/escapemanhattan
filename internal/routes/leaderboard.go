@@ -57,11 +57,23 @@ func constructResultsTableHTML(pageNum int64, results []geo.Escape) string {
 				<td><a href="/athlete/` + results[i].EMID + `">` + results[i].FirstName + ` ` + results[i].LastName + `</a></td>
 				<td><a href="` + activityURL(results[i].PlatformActivityId, results[i].Platform) + `">` + results[i].PlatformActivityId + `</a></td>
 				<td>` + results[i].Date + `</td>
-				<td>` + fmt.Sprintf("%.2f", results[i].DistanceMeters/1609.344) + `</td>
+				<td class="escape-dist-column">` + fmt.Sprintf("%.2f", results[i].DistanceMeters/1609.344) + `</td>
+				<td></td>
+				<td></td>
 			</tr>`
+		} else {
+			table += `
+			<tr>
+			<td>` + fmt.Sprintf("%v", (pageNum*resultsPerPage)+int64(i)+1) + `</td>
+			<td></td>
+			<td></td>
+			<td></td>
+			<td class="escape-dist-column"></td>
+			<td></td>
+			<td></td>
+		</tr>`
 		}
 	}
-	log.Printf("%v", table)
 	return table
 }
 

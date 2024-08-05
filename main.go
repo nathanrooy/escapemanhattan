@@ -20,8 +20,8 @@ func main() {
 
 	// Main routes
 	http.HandleFunc("/", routes.Index)
-	http.HandleFunc("/athlete/", routes.Athlete)
-	http.HandleFunc("/leaderboard", routes.Leaderboard)
+	//http.HandleFunc("/athlete/", routes.Athlete)
+	//http.HandleFunc("/leaderboard", routes.Leaderboard)
 	http.Handle("/web/static/", http.StripPrefix("/web/static/", http.FileServer(http.Dir("web/static/"))))
 
 	// local dev/debug only

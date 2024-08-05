@@ -4,11 +4,21 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
    <!-- <script src="js/escapemanhattan.js"></script> -->
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz@14..32&display=swap" rel="stylesheet">
+
     <style>
 		html, body {
 			height: 100%;
 			margin: 0;
             background-color: #A8A196;
+
+
+            font-family: "Inter", sans-serif;
+            font-optical-sizing: auto;
+            font-weight: 400;
+            font-style: normal;
 		}
 		.leaflet-container {
 			height: 500px;
@@ -25,6 +35,12 @@
             text-align: left;
         }
         .leaderboard-table tr:not(:first-child):hover {
+            background-color: #FE0000;
+        }
+        .leaderboard-table .escape-dist-column {
+            background-color: #7D7463;
+        }
+        .escape-dist-column:hover {
             background-color: #FE0000;
         }
 
@@ -59,7 +75,9 @@
             <th>Name</th>
             <th>Activity ID</th>
             <th>Date</th>
-            <th>Distance</th>
+            <th>Escape Distance (mi)</th>
+            <th>Total Distance (mi)</th>
+            <th>Escape Efficiency (%)</th>
         </tr>
     {{ .resultsTable }}
     </table>
@@ -68,18 +86,28 @@
 
         // geojson style helper function
         const style = (feature) => {
-            if (feature.properties.type == 'escape_path') {
+            if (feature.properties.type == "escape_path") {
                 return {
                     color: "#7D7463",
                     weight: 3,
                     zIndex: 500
                 }
-            }
-            else {
+            } 
+            else if (["escape_before", "escape_after"].includes(feature.properties.type)) {
                 return {
                     color: "#A8A196",
                     weight: 0,
-                    zIndex: 100
+                    zIndex: 100,
+                    dashArray: '3, 3'
+                }
+            }
+            else {
+                // crow route
+                return {
+                    color: "#7D7463",
+                    weight: 0,
+                    zIndex: 100,
+                    dashArray: '6, 6'
                 }
             }
         };
@@ -115,8 +143,16 @@
         tableRows.forEach(row => {
             row.addEventListener('mouseover', () => {
                 escapeAttempts.eachLayer(function (layer) {
-                    if (layer.feature.properties.type == "escape_path" && layer.feature.properties.id == row.dataset.pathId) {
-                        layer.setStyle({ color: "#FE0000" });
+                    if (layer.feature.properties.id == row.dataset.pathId) {
+                        if (layer.feature.properties.type == "escape_path") {
+                            layer.setStyle({ color: "#FE0000" });
+                        }
+                        if (["escape_before", "escape_after"].includes(layer.feature.properties.type)) {
+                            layer.setStyle({ weight: 2 });
+                        }
+                        if (layer.feature.properties.type == "escape_crow") {
+                            layer.setStyle({ weight: 3 });
+                        }
                     }
                 });
             })
@@ -125,6 +161,9 @@
                 escapeAttempts.eachLayer(function (layer) {
                     if (layer.feature.properties.type == "escape_path" && layer.feature.properties.id == row.dataset.pathId) {
                         layer.setStyle({ color: "#7D7463" });
+                    }
+                    if (["escape_before", "escape_after", "escape_crow"].includes(layer.feature.properties.type) && layer.feature.properties.id == row.dataset.pathId) {
+                        layer.setStyle({ weight: 0 });
                     }
                 });
             })

@@ -39,6 +39,7 @@ func EscapesToGeoJSON(escapes []Escape) []byte {
 			pathId := fmt.Sprintf("%s-%s", escapes[i].EMID, escapes[i].PlatformActivityId)
 			geoFeature["features"] = append(
 				geoFeature["features"].([]map[string]interface{}),
+				createLineString([]Point{geoFence.Perimeter[escapes[i].GeoFenceContactIdx], escapes[i].Path.Points[escapes[i].EndIdx]}, pathId, "escape_crow"),
 				createLineString(escapes[i].Path.Points[:escapes[i].StartIdx+1], pathId, "escape_before"),
 				createLineString(escapes[i].Path.Points[escapes[i].EndIdx-1:], pathId, "escape_after"),
 				createLineString(escapes[i].Path.Points[escapes[i].StartIdx:escapes[i].EndIdx], pathId, "escape_path"),
