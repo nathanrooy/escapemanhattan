@@ -1,14 +1,9 @@
 package routes
 
 import (
-	"encoding/json"
-	"fmt"
-	"html/template"
 	"log"
 	"net/http"
-	"strconv"
 
-	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/geo"
 	"escapemanhattan/internal/helpers/strava"
 )
@@ -45,62 +40,63 @@ func Dev(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// processess "new" activity
-	//escapeAttempt := strava.ProcessNewActivity(temp)
+	escapeAttempt := strava.ProcessNewActivity(temp)
+	log.Printf("%v", escapeAttempt)
 
 	// get EMID
-	EMID, _ := database.GetEMID(strconv.FormatInt(temp.OwnerId, 10), "strava")
+	// EMID, _ := database.GetEMID(strconv.FormatInt(temp.OwnerId, 10), "strava")
 
-	// persist results
-	//database.SaveEscape(escapeAttempt)
+	// // persist results
+	// //database.SaveEscape(escapeAttempt)
 
-	// Get previously processed activity
-	escapeAttempt := database.GetEscape(EMID, "2728848601")
+	// // Get previously processed activity
+	// escapeAttempt := database.GetEscape(EMID, "2728848601")
 
-	// Munge polyline string back to an array of points
-	coords := geo.DecodePolyline(escapeAttempt.Polyline)
-	escapeAttempt.Path.Points = make([]geo.Point, len(coords))
-	for i := range coords {
-		escapeAttempt.Path.Points[i] = geo.Point{
-			Lat: coords[i][0],
-			Lng: coords[i][1],
-		}
-	}
+	// // Munge polyline string back to an array of points
+	// coords := geo.DecodePolyline(escapeAttempt.Polyline)
+	// escapeAttempt.Path.Points = make([]geo.Point, len(coords))
+	// for i := range coords {
+	// 	escapeAttempt.Path.Points[i] = geo.Point{
+	// 		Lat: coords[i][0],
+	// 		Lng: coords[i][1],
+	// 	}
+	// }
 
-	// construct geojson feature
-	geojsonFeature := map[string]interface{}{
-		"type": "FeatureCollection",
-		"crs": map[string]interface{}{
-			"type": "escapemanhattan.fun",
-			"properties": map[string]string{
-				"name": "urn:ogc:def:crs:OGC:1.3:CRS84",
-			},
-		},
-		"features": []map[string]interface{}{
-			createLineString(escapeAttempt.Path.Points[:escapeAttempt.StartIdx+1], "pathid=123", "escape_extra"),
-			createLineString(escapeAttempt.Path.Points[escapeAttempt.EndIdx-1:], "pathid=123", "escape_extra"),
-			createLineString(escapeAttempt.Path.Points[escapeAttempt.StartIdx:escapeAttempt.EndIdx], "pathid=123", "escape_path"),
-		},
-	}
+	// // construct geojson feature
+	// geojsonFeature := map[string]interface{}{
+	// 	"type": "FeatureCollection",
+	// 	"crs": map[string]interface{}{
+	// 		"type": "escapemanhattan.fun",
+	// 		"properties": map[string]string{
+	// 			"name": "urn:ogc:def:crs:OGC:1.3:CRS84",
+	// 		},
+	// 	},
+	// 	"features": []map[string]interface{}{
+	// 		createLineString(escapeAttempt.Path.Points[:escapeAttempt.StartIdx+1], "pathid=123", "escape_extra"),
+	// 		createLineString(escapeAttempt.Path.Points[escapeAttempt.EndIdx-1:], "pathid=123", "escape_extra"),
+	// 		createLineString(escapeAttempt.Path.Points[escapeAttempt.StartIdx:escapeAttempt.EndIdx], "pathid=123", "escape_path"),
+	// 	},
+	// }
 
-	// marshal into json
-	geoJSON, err := json.Marshal(geojsonFeature)
-	if err != nil {
-		fmt.Println("Error marshalling GeoJSON:", err)
-		return
-	}
+	// // marshal into json
+	// geoJSON, err := json.Marshal(geojsonFeature)
+	// if err != nil {
+	// 	fmt.Println("Error marshalling GeoJSON:", err)
+	// 	return
+	// }
 
-	// prepare data for template
-	data := map[string]interface{}{
-		"Title":      "DEV",
-		"ActivityId": escapeAttempt.PlatformActivityId,
-		"AthleteId":  escapeAttempt.PlatformAthleteId,
-		"GeoJSON":    template.JS(string(geoJSON)),
-	}
+	// // prepare data for template
+	// data := map[string]interface{}{
+	// 	"Title":      "DEV",
+	// 	"ActivityId": escapeAttempt.PlatformActivityId,
+	// 	"AthleteId":  escapeAttempt.PlatformAthleteId,
+	// 	"GeoJSON":    template.JS(string(geoJSON)),
+	// }
 
-	// prepare template and return to user
-	t, err := template.ParseFiles("web/templates/dev.html")
-	err = t.Execute(w, data)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	// // prepare template and return to user
+	// t, err := template.ParseFiles("web/templates/dev.html")
+	// err = t.Execute(w, data)
+	// if err != nil {
+	// 	http.Error(w, err.Error(), http.StatusInternalServerError)
+	// }
 }

@@ -100,15 +100,8 @@ func getAthleteResults(emid string, sport string) []geo.Escape {
 		}
 
 		// munge polyline string back to an array of points
-		coords := geo.DecodePolyline(results[i].Polyline)
-		results[i].Path.Points = make([]geo.Point, len(coords))
-		for j := range coords {
-			results[i].Path.Points[j] = geo.Point{
-				Lat: coords[j][0],
-				Lng: coords[j][1],
-			}
-		}
-
+		path := geo.DecodePolyline(results[i].Polyline)
+		results[i].Path.Points = path.Points
 		i++
 	}
 	return results

@@ -19,3 +19,11 @@ func Haversine(p1 Point, p2 Point) float64 {
 
 	return R * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
+
+func PathDistance(path Path) float64 {
+	var distanceMeters float64 = 0
+	for i := 0; i < len(path.Points)-1; i++ {
+		distanceMeters += Haversine(path.Points[i], path.Points[i+1])
+	}
+	return distanceMeters
+}

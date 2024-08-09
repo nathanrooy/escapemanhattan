@@ -5,6 +5,7 @@ import (
 	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/geo"
 	"log"
+	"os"
 	"sync"
 	"time"
 )
@@ -23,6 +24,12 @@ type Leaderboard struct {
 
 // Initialize empty leaderboard object
 var LB Leaderboard
+var leaderboardSQL string
+
+func init() {
+	queryBytes1, _ := os.ReadFile("sql/leaderboard.sql")
+	leaderboardSQL = string(queryBytes1)
+}
 
 func Update() {
 	LB.Lock()
@@ -34,53 +41,32 @@ func Update() {
 	log.Println("> finished updating leaderboard!")
 }
 
+func FindShortestEscapeDist(sportType string) float64 {
+	LB.Lock()
+	defer LB.Unlock()
+
+	switch sportType {
+	case "bike":
+
+		// cycle through the biking leaderboard in reverse
+		for i := len(LB.Bike.Results) - 1; i >= 0; i-- {
+			if LB.Bike.Results[i].DistanceMeters > 0 {
+				return LB.Bike.Results[i].DistanceMeters
+			}
+
+		}
+	case "run":
+
+		log.Printf("> ADD THIS")
+
+	}
+
+	return 0
+}
+
 func getTopEscapes(n int64, sport string) []geo.Escape {
-	sql := `
-		with all_escapes as (
-			select
-				*,
-				row_number() over(partition by emid order by distance_meters desc) as escape_rank
-			from escapes.details
-			where activity_type = $1
-		),
 
-		personal_bests as (
-			select *
-			from all_escapes
-			where escape_rank = 1
-		),
-
-		global_bests as (
-			select
-				personal_bests.emid,
-				personal_bests.activity_id,
-				to_char(personal_bests.activity_date, 'YYYY-MM-DD') as activity_date,
-				personal_bests.activity_platform,
-				personal_bests.start_idx,
-				personal_bests.end_idx,
-				personal_bests.geofence_contact_idx,
-				personal_bests.distance_meters,
-				personal_bests.duration_seconds,
-				strava.first_name,
-				strava.last_name
-			from personal_bests
-			inner join subscribers.strava using(emid)
-			order by personal_bests.distance_meters desc
-			limit $2
-		),
-
-        final as (
-			select
-				global_bests.*,
-				paths.polyline
-			from global_bests
-			inner join escapes.paths using(emid, activity_id)
-			order by global_bests.distance_meters desc
-		)
-
-		select * from final`
-
-	rows, err := database.Pool.Query(context.Background(), sql, sport, n)
+	rows, err := database.Pool.Query(context.Background(), leaderboardSQL, sport, n)
 	if err != nil {
 		log.Printf("error: %s\n", err)
 	}
@@ -95,6 +81,8 @@ func getTopEscapes(n int64, sport string) []geo.Escape {
 			&results[i].PlatformActivityId,
 			&results[i].Date,
 			&results[i].Platform,
+			&results[i].ActivityName,
+			&results[i].ActivityDistanceMeters,
 			&results[i].StartIdx,
 			&results[i].EndIdx,
 			&results[i].GeoFenceContactIdx,
@@ -113,14 +101,8 @@ func getTopEscapes(n int64, sport string) []geo.Escape {
 		}
 
 		// munge polyline string back to an array of points
-		coords := geo.DecodePolyline(results[i].Polyline)
-		results[i].Path.Points = make([]geo.Point, len(coords))
-		for j := range coords {
-			results[i].Path.Points[j] = geo.Point{
-				Lat: coords[j][0],
-				Lng: coords[j][1],
-			}
-		}
+		path := geo.DecodePolyline(results[i].Polyline)
+		results[i].Path.Points = path.Points
 
 		i++
 	}

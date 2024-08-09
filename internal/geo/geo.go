@@ -74,6 +74,22 @@ func distanceFromManhattan(point Point, poly Polygon) (float64, int64) {
 	return shortestDist, shortestIdx
 }
 
+func EscapePotential(path Path) bool {
+	// Check a path to see if it exists the manhattan perimeter. This tells us
+	// that there is definitely an escape attempt present, but since we don't
+	// have time details, we can't say for certain that it is valid.
+
+	lastPoint, currentPoint := false, false
+	for i := range path.Points {
+		currentPoint = pointInPolygon(path.Points[i], geoFence)
+		if lastPoint == true && currentPoint == false {
+			return true
+		}
+		lastPoint = currentPoint
+	}
+	return false
+}
+
 // change polygon to polygon pointer
 func pointInPolygon(point Point, polygon Polygon) bool {
 	var inside, t1, t2 bool = false, false, false

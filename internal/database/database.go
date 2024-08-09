@@ -121,22 +121,26 @@ func saveEscapeDetails(escape geo.Escape) {
 			activity_date,
 			activity_type,
 			activity_platform,
+			activity_name,
+			activity_distance_meters,
 			start_idx,
 			end_idx,
 			geofence_contact_idx,
 			distance_meters,
 			duration_seconds
 		)
-		VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (emid, activity_id) DO UPDATE SET 
 		activity_date = $3,
 		activity_type = $4,
 		activity_platform = $5,
-		start_idx = $6,
-		end_idx = $7,
-		geofence_contact_idx = $8,
-		distance_meters = $9,
-		duration_seconds = $10`,
+		activity_name = $6,
+		activity_distance_meters = $7,
+		start_idx = $8,
+		end_idx = $9,
+		geofence_contact_idx = $10,
+		distance_meters = $11,
+		duration_seconds = $12`,
 		os.Getenv("DB_DATABASE"),
 	)
 
@@ -148,6 +152,8 @@ func saveEscapeDetails(escape geo.Escape) {
 		escape.Date,
 		escape.ActivityType,
 		escape.Platform,
+		escape.ActivityName,
+		escape.ActivityDistanceMeters,
 		escape.StartIdx,
 		escape.EndIdx,
 		escape.GeoFenceContactIdx,

@@ -12,8 +12,15 @@ func EncodePolyline(points []Point) string {
 	return string(polyline.EncodeCoords(coords))
 }
 
-func DecodePolyline(pline string) [][]float64 {
+func DecodePolyline(pline string) Path {
 	buf := []byte(pline)
 	coords, _, _ := polyline.DecodeCoords(buf)
-	return coords
+	var points = make([]Point, len(coords))
+	for i := range coords {
+		points[i] = Point{
+			Lat: coords[i][0],
+			Lng: coords[i][1],
+		}
+	}
+	return Path{Points: points}
 }

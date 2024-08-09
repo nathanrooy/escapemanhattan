@@ -14,41 +14,8 @@ import (
 
 	"escapemanhattan/internal/database"
 	"escapemanhattan/internal/geo"
+	"escapemanhattan/internal/leaderboard"
 )
-
-type Tokens struct {
-	AccessToken  string `json:"access_token"`
-	AthleteId    int64
-	ExpiresAt    int64  `json:"expires_at"`
-	RefreshToken string `json:"refresh_token"`
-}
-
-type Streams struct {
-	LatLng struct {
-		Data         [][2]float64 `json:"data"`
-		SeriesType   string       `json:"series_type"`
-		OriginalSize int64        `json:"original_size"`
-		Resolution   string       `json:"resolution"`
-	} `json:"latlng"`
-	Time struct {
-		Data         []int64 `json:"data"`
-		SeriesType   string  `json:"series_type"`
-		OriginalSize int64   `json:"original_size"`
-		Resolution   string  `json:"resolution"`
-	} `json:"time"`
-}
-
-type StravaPost struct {
-	AspectType     string `json:"aspect_type"`
-	EventTime      int64  `json:"event_time"`
-	ObjectId       int64  `json:"object_id"`
-	ObjectType     string `json:"object_type"`
-	OwnerId        int64  `json:"owner_id"`
-	SubscriptionId int64  `json:"subscription_id"`
-	Updates        struct {
-		Authorized string `json:"authorized"`
-	} `json:"updates"`
-}
 
 func AddNewUser(athleteId int64, accessToken string, refreshToken string, expiresAt int64, firstName string, lastName string) {
 	log.Printf("> adding new strava user: %d\n", athleteId)
@@ -179,33 +146,33 @@ func refreshUserTokens(tokens Tokens) Tokens {
 	return refreshedTokens
 }
 
-// func getActivity(activityId int64, tokens Tokens) Activity {
-// 	log.Printf("> getting activity: %d for strava user: %d", activityId, tokens.AthleteId)
+func getActivity(activityId int64, tokens Tokens) Activity {
+	log.Printf("> getting activity: %d for strava user: %d", activityId, tokens.AthleteId)
 
-// 	// create a new http request
-// 	req, _ := http.NewRequest("GET", fmt.Sprintf("https://www.strava.com/api/v3/activities/%v", activityId), nil)
+	// create a new http request
+	req, _ := http.NewRequest("GET", fmt.Sprintf("https://www.strava.com/api/v3/activities/%v", activityId), nil)
 
-// 	// set the authorization header
-// 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %v", tokens.AccessToken))
+	// set the authorization header
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %v", tokens.AccessToken))
 
-// 	// send the request
-// 	resp, err := http.DefaultClient.Do(req)
-// 	if err != nil {
-// 		panic(err)
-// 	}
-// 	defer resp.Body.Close()
+	// send the request
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
 
-// 	// Read the response body.
-// 	body, err := io.ReadAll(resp.Body)
-// 	if err != nil {
-// 		panic(err)
-// 	}
+	// Read the response body.
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		panic(err)
+	}
 
-// 	// Munge response body.
-// 	var activity Activity
-// 	_ = json.Unmarshal(body, &activity)
-// 	return activity
-// }
+	// Munge response body.
+	var activity Activity
+	_ = json.Unmarshal(body, &activity)
+	return activity
+}
 
 func getStream(activityId int64, tokens Tokens) Streams {
 	log.Printf("> getting data streams for activity: %d for strava user: %d", activityId, tokens.AthleteId)
@@ -235,71 +202,95 @@ func getStream(activityId int64, tokens Tokens) Streams {
 	return streams
 }
 
-func ProcessNewActivity(activity StravaPost) geo.Escape {
+func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 
-	log.Printf("> processing new activity: %d from strava user: %d", activity.ObjectId, activity.OwnerId)
+	log.Printf("> processing new activity: %d from strava user: %d", stravaPost.ObjectId, stravaPost.OwnerId)
 
 	// Get user tokens and update if needed.
-	tokens := getUserTokens(activity.OwnerId)
+	tokens := getUserTokens(stravaPost.OwnerId)
 
 	// Get the actual activity from Strava
-	streams := getStream(activity.ObjectId, tokens)
+	activity := getActivity(stravaPost.ObjectId, tokens)
 
-	// Munge stream data into a usable path
-	var path geo.Path
-	if streams.LatLng.OriginalSize != streams.Time.OriginalSize {
-		log.Printf("> streams are not the same size!")
-	} else {
-		path.Points = make([]geo.Point, streams.LatLng.OriginalSize)
-		for i := range streams.Time.Data {
-			path.Points[i] = geo.Point{
-				Lat:  streams.LatLng.Data[i][0],
-				Lng:  streams.LatLng.Data[i][1],
-				Time: streams.Time.Data[i],
+	// We only want biking and running events for now...
+	if !activity.IsManual && (activity.SportType == "Ride" || activity.SportType == "Run") {
+
+		// We can reduce the number of api requests we make to strava by first
+		// checking the activity type and the polyline for a potential escape.
+		polylinePath := geo.DecodePolyline(activity.Map.Polyline)
+		if geo.EscapePotential(polylinePath) {
+			log.Printf("> the current activity has escape potential!")
+
+			// If the polyline shows a potential escape attempt, we need to
+			// make a second api request to strava. This is because the
+			// polyline only includes details about position, not time. In
+			// order to determine the validity of the escape attempt, we need
+			// to get the full gps stream.
+			streams := getStream(stravaPost.ObjectId, tokens)
+
+			// Munge stream data into a usable path
+			var streamPath geo.Path
+			if streams.LatLng.OriginalSize != streams.Time.OriginalSize {
+				log.Printf("> streams are not the same size!")
+			} else {
+				streamPath.Points = make([]geo.Point, streams.LatLng.OriginalSize)
+				for i := range streams.Time.Data {
+					streamPath.Points[i] = geo.Point{
+						Lat:  streams.LatLng.Data[i][0],
+						Lng:  streams.LatLng.Data[i][1],
+						Time: streams.Time.Data[i],
+					}
+				}
+			}
+
+			// Compute best escape attempt (if any)
+			startTime := time.Now()
+			escapeAttempt := geo.FindBestEscape(streamPath)
+			elapsed := time.Since(startTime)
+
+			// If an actual escape attempt has been found, do some more processing
+			if escapeAttempt.StartIdx != escapeAttempt.EndIdx {
+
+				// add some additional details to the escape attempt object
+				escapeAttempt.Platform = "strava"
+				escapeAttempt.ActivityName = activity.Name
+				escapeAttempt.ActivityDistanceMeters = geo.PathDistance(polylinePath)
+				escapeAttempt.PlatformActivityId = strconv.FormatInt(stravaPost.ObjectId, 10)
+				escapeAttempt.PlatformAthleteId = strconv.FormatInt(stravaPost.OwnerId, 10)
+				escapeAttempt.Polyline = geo.EncodePolyline(escapeAttempt.Path.Points)
+				escapeAttempt.Date = activity.StartDateLocal
+				switch activity.SportType {
+				case "Ride":
+					escapeAttempt.ActivityType = "bike"
+				case "Run":
+					escapeAttempt.ActivityType = "run"
+				}
+
+				// We just need to get the EMID now
+				EMID, err := database.GetEMID(strconv.FormatInt(stravaPost.OwnerId, 10), "strava")
+				if err != nil {
+					log.Panicf("> COULD NOT NET EMID FOR STRAVA USER: %v", stravaPost.OwnerId)
+				}
+				escapeAttempt.EMID = EMID
+
+				// persist results
+				database.SaveEscape(escapeAttempt)
+
+				// if the current escape makes it onto the leaderboard, let's update the leaderboard
+				if escapeAttempt.DistanceMeters > leaderboard.FindShortestEscapeDist(escapeAttempt.ActivityType) {
+					leaderboard.Update()
+				}
+
+				log.Printf("> we found an escape attempt!")
+				log.Printf("%d, %d, %0.2f", escapeAttempt.StartIdx, escapeAttempt.EndIdx, escapeAttempt.DistanceMeters)
+				log.Printf("Function execution time: %0.4f", float64(elapsed.Seconds()))
+
 			}
 		}
-	}
-
-	// Compute best escape attempt (if any)
-	startTime := time.Now()
-	escapeAttempt := geo.FindBestEscape(path)
-	elapsed := time.Since(startTime)
-
-	// If an actual escape attempt has been found, do some more processing
-	if escapeAttempt.StartIdx != escapeAttempt.EndIdx {
-
-		// add some additional details to the escape attempt object
-		escapeAttempt.Platform = "strava"
-		escapeAttempt.PlatformActivityId = strconv.FormatInt(activity.ObjectId, 10)
-		escapeAttempt.PlatformAthleteId = strconv.FormatInt(activity.OwnerId, 10)
-		escapeAttempt.Polyline = geo.EncodePolyline(escapeAttempt.Path.Points)
-		// escapeAttempt.Date = activity.EventTime
-		escapeAttempt.Date = "2024-01-01"
-		// case when sport = "ride":
-		escapeAttempt.ActivityType = "bike"
-
-		// persist results
-		log.Printf("> we found an escape attempt!")
-		log.Printf("%d, %d, %0.2f", escapeAttempt.StartIdx, escapeAttempt.EndIdx, escapeAttempt.DistanceMeters)
-		log.Printf("Function execution time: %0.4f", float64(elapsed.Seconds()))
 
 	}
-
-	// persist new escape attempt
-
-	// if the current escape falls in the top 100 escapes
-	// update the leaderboard
-	// leaderboard.lock()
-
-	// switch escapeAttempt.ActivityType {
-	// case "bike":
-	// 	if escapeAttempt.DistanceMeters > leaderboard.bike.results[leaderboard.bike.results.length - 1].DistanceMeters {
-	// 		// update the leaderboard
-	// 	}
-	// case "run":
-	// 	if
-	// }
 
 	// return escape object (dev only)
+	var escapeAttempt geo.Escape
 	return escapeAttempt
 }
