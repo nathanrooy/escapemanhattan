@@ -34,8 +34,15 @@
                     fillOpacity: 1,
                     zIndex: 500
                 }
-            }
-            else {
+            } else if (feature.properties.type == 'escape_path_simple') {
+                return {
+                    color: "#7D9D9C",
+                    weight: 3,
+                    fillOpacity: 1,
+                    zIndex: 500
+                }
+
+            } else {
                 return {
                     color: "#A8A196",
                     weight: 3,
@@ -56,7 +63,7 @@
         // specify the background tiles
         const tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
             attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-            maxZoom: 16
+            maxZoom: 17
         });
 
         // establish leaflet map

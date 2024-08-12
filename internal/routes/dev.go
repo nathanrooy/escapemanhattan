@@ -1,6 +1,9 @@
 package routes
 
 import (
+	"encoding/json"
+	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 
@@ -35,68 +38,69 @@ func Dev(w http.ResponseWriter, r *http.Request) {
 	log.Printf("> dev\n")
 
 	temp := strava.StravaPost{
-		ObjectId: 2728848601,
-		OwnerId:  3677740,
+		ObjectId: 2728848601, // valid escape
+		// ObjectId: 12090559152, // no escape
+		OwnerId: 3677740,
 	}
 
 	// processess "new" activity
 	escapeAttempt := strava.ProcessNewActivity(temp)
-	log.Printf("%v", escapeAttempt)
 
 	// get EMID
-	// EMID, _ := database.GetEMID(strconv.FormatInt(temp.OwnerId, 10), "strava")
+	//EMID, _ := database.GetEMID(strconv.FormatInt(temp.OwnerId, 10), "strava")
 
 	// // persist results
 	// //database.SaveEscape(escapeAttempt)
 
 	// // Get previously processed activity
-	// escapeAttempt := database.GetEscape(EMID, "2728848601")
+	//escapeAttempt := database.GetEscape(EMID, "2728848601")
 
-	// // Munge polyline string back to an array of points
-	// coords := geo.DecodePolyline(escapeAttempt.Polyline)
-	// escapeAttempt.Path.Points = make([]geo.Point, len(coords))
-	// for i := range coords {
-	// 	escapeAttempt.Path.Points[i] = geo.Point{
-	// 		Lat: coords[i][0],
-	// 		Lng: coords[i][1],
-	// 	}
-	// }
+	// Munge polyline string back to an array of points
+	//coords := geo.DecodePolyline(escapeAttempt.Polyline)
+	//escapeAttempt.Path.Points = coords.Points
 
-	// // construct geojson feature
-	// geojsonFeature := map[string]interface{}{
-	// 	"type": "FeatureCollection",
-	// 	"crs": map[string]interface{}{
-	// 		"type": "escapemanhattan.fun",
-	// 		"properties": map[string]string{
-	// 			"name": "urn:ogc:def:crs:OGC:1.3:CRS84",
-	// 		},
-	// 	},
-	// 	"features": []map[string]interface{}{
-	// 		createLineString(escapeAttempt.Path.Points[:escapeAttempt.StartIdx+1], "pathid=123", "escape_extra"),
-	// 		createLineString(escapeAttempt.Path.Points[escapeAttempt.EndIdx-1:], "pathid=123", "escape_extra"),
-	// 		createLineString(escapeAttempt.Path.Points[escapeAttempt.StartIdx:escapeAttempt.EndIdx], "pathid=123", "escape_path"),
-	// 	},
-	// }
+	// simplify the escape paths
+	// pathSimple := geo.Simplify(escapeAttempt.Path.Points, geo.VisvalingamThreshold)
+	// log.Printf("  original path: %d", len(escapeAttempt.Path.Points))
+	// log.Printf("simplified path: %d (%.2f%%)", len(pathSimple), 100*float64(len(pathSimple))/float64(len(escapeAttempt.Path.Points)))
 
-	// // marshal into json
-	// geoJSON, err := json.Marshal(geojsonFeature)
-	// if err != nil {
-	// 	fmt.Println("Error marshalling GeoJSON:", err)
-	// 	return
-	// }
+	// construct geojson feature
+	geojsonFeature := map[string]interface{}{
+		"type": "FeatureCollection",
+		"crs": map[string]interface{}{
+			"type": "escapemanhattan.fun",
+			"properties": map[string]string{
+				"name": "urn:ogc:def:crs:OGC:1.3:CRS84",
+			},
+		},
+		"features": []map[string]interface{}{
+			createLineString(escapeAttempt.Path.Points[:escapeAttempt.StartIdx+1], "pathid=123", "escape_extra"),
+			createLineString(escapeAttempt.Path.Points[escapeAttempt.EndIdx-1:], "pathid=123", "escape_extra"),
+			createLineString(escapeAttempt.Path.Points[escapeAttempt.StartIdx:escapeAttempt.EndIdx], "pathid=123", "escape_path"),
+			// createLineString(escapeAttempt.Path.Points, "pathid=123", "escape_path"),
+			// createLineString(pathSimple, "pathid=123", "escape_path_simple"),
+		},
+	}
 
-	// // prepare data for template
-	// data := map[string]interface{}{
-	// 	"Title":      "DEV",
-	// 	"ActivityId": escapeAttempt.PlatformActivityId,
-	// 	"AthleteId":  escapeAttempt.PlatformAthleteId,
-	// 	"GeoJSON":    template.JS(string(geoJSON)),
-	// }
+	// marshal into json
+	geoJSON, err := json.Marshal(geojsonFeature)
+	if err != nil {
+		fmt.Println("Error marshalling GeoJSON:", err)
+		return
+	}
 
-	// // prepare template and return to user
-	// t, err := template.ParseFiles("web/templates/dev.html")
-	// err = t.Execute(w, data)
-	// if err != nil {
-	// 	http.Error(w, err.Error(), http.StatusInternalServerError)
-	// }
+	// prepare data for template
+	data := map[string]interface{}{
+		"Title":      "DEV",
+		"ActivityId": escapeAttempt.PlatformActivityId,
+		"AthleteId":  escapeAttempt.PlatformAthleteId,
+		"GeoJSON":    template.JS(string(geoJSON)),
+	}
+
+	// prepare template and return to user
+	t, err := template.ParseFiles("web/templates/dev.html")
+	err = t.Execute(w, data)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }

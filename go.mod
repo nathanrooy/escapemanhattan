@@ -3,6 +3,7 @@ module escapemanhattan
 go 1.21
 
 require (
+	github.com/fogleman/visvalingam v0.0.0-20200508195331-f1d435def740 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20221227161230-091c0ba34f0a // indirect
 	github.com/jackc/pgx/v5 v5.6.0 // indirect

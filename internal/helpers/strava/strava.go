@@ -251,13 +251,25 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 			// If an actual escape attempt has been found, do some more processing
 			if escapeAttempt.StartIdx != escapeAttempt.EndIdx {
 
-				// add some additional details to the escape attempt object
+				// Simplify the full gps stream using visvalingam
+				startIdxSimplified, endIdxSimplified, pathSimplified := geo.SimplifyEscape(
+					escapeAttempt.StartIdx,
+					escapeAttempt.EndIdx,
+					escapeAttempt.Path,
+				)
+				escapeAttempt.StartIdx = startIdxSimplified
+				escapeAttempt.EndIdx = endIdxSimplified
+
+				// dev only
+				escapeAttempt.Path.Points = pathSimplified
+
+				// Add some additional details to the escape attempt object
 				escapeAttempt.Platform = "strava"
 				escapeAttempt.ActivityName = activity.Name
-				escapeAttempt.ActivityDistanceMeters = geo.PathDistance(polylinePath)
+				escapeAttempt.ActivityDistanceMeters = geo.PathDistance(streamPath)
 				escapeAttempt.PlatformActivityId = strconv.FormatInt(stravaPost.ObjectId, 10)
 				escapeAttempt.PlatformAthleteId = strconv.FormatInt(stravaPost.OwnerId, 10)
-				escapeAttempt.Polyline = geo.EncodePolyline(escapeAttempt.Path.Points)
+				escapeAttempt.Polyline = geo.EncodePolyline(pathSimplified)
 				escapeAttempt.Date = activity.StartDateLocal
 				switch activity.SportType {
 				case "Ride":
@@ -273,10 +285,10 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 				}
 				escapeAttempt.EMID = EMID
 
-				// persist results
+				// Persist results
 				database.SaveEscape(escapeAttempt)
 
-				// if the current escape makes it onto the leaderboard, let's update the leaderboard
+				// If the current escape makes it onto the leaderboard, let's update the leaderboard
 				if escapeAttempt.DistanceMeters > leaderboard.FindShortestEscapeDist(escapeAttempt.ActivityType) {
 					leaderboard.Update()
 				}
@@ -285,9 +297,16 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 				log.Printf("%d, %d, %0.2f", escapeAttempt.StartIdx, escapeAttempt.EndIdx, escapeAttempt.DistanceMeters)
 				log.Printf("Function execution time: %0.4f", float64(elapsed.Seconds()))
 
+				// dev
+				return escapeAttempt
+
 			}
+		} else {
+			log.Printf("> no escape potential detected in polyline...")
 		}
 
+	} else {
+		log.Printf("> activity is either manual or something other than biking or running...")
 	}
 
 	// return escape object (dev only)
