@@ -79,6 +79,16 @@ func constructResultsTableHTML(pageNum int64, results []geo.Escape) string {
 	return table
 }
 
+func polygonToString(polygon geo.Polygon) string {
+	var pString string = "["
+	for i := range polygon.Perimeter {
+		pString += fmt.Sprintf("[%v, %v],", polygon.Perimeter[i].Lng, polygon.Perimeter[i].Lat)
+	}
+	pString = pString[:len(pString)-1] + "]"
+	log.Printf("%v", pString)
+	return pString
+}
+
 func Leaderboard(w http.ResponseWriter, r *http.Request) {
 
 	// Parse out url parameters.
@@ -118,6 +128,7 @@ func Leaderboard(w http.ResponseWriter, r *http.Request) {
 			data := map[string]interface{}{
 				"activityType":   activityType,
 				"pageNum":        pageNum,
+				"geofence":       template.JS(polygonToString(geo.GeoFence)),
 				"resultsGeoJSON": template.JS(geo.EscapesToGeoJSON(leaderboard.LB.Bike.Results[pageNumCache*resultsPerPage : (pageNumCache+1)*resultsPerPage])),
 				"resultsTable":   template.HTML(constructResultsTableHTML(pageNumCache, leaderboard.LB.Bike.Results[pageNumCache*resultsPerPage:(pageNumCache+1)*resultsPerPage])),
 			}

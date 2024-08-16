@@ -47,19 +47,65 @@ func AddNewUser(athleteId int64, accessToken string, refreshToken string, expire
 
 func DeleteUser(athleteId int64) {
 	log.Printf("> Deleting strava user: %d\n", athleteId)
-	sql := fmt.Sprintf(
-		`DELETE FROM %s.subscribers.strava WHERE id = $1`,
-		os.Getenv("DB_DATABASE"),
+
+	// Get user EMID
+	EMID, _ := database.GetEMID(strconv.FormatInt(athleteId, 10), "strava")
+
+	// Remove user escape paths
+	_, _ = database.Pool.Exec(
+		context.Background(),
+		`DELETE FROM escapes.paths where emid = $1`,
+		EMID,
 	)
-	result, err := database.Pool.Exec(context.Background(), sql, athleteId)
-	if err != nil {
-		log.Printf("> db-err: %s\n", err)
+	time.Sleep(time.Second * 5)
+
+	// Confirm that all paths have been deleted
+	var pathCount int
+	_ = database.Pool.QueryRow(
+		context.Background(),
+		`SELECT COUNT(*) FROM escapes.paths where emid = $1`,
+		EMID,
+	).Scan(&pathCount)
+	if pathCount > 0 {
+		log.Printf("was not able to remove all paths!")
 	}
-	rowsAffected := result.RowsAffected()
-	if rowsAffected == 1 {
-		log.Printf("> successfully deleted strava user: %d\n", athleteId)
-	} else {
-		log.Printf("> failed to delete strava user: %d\n", athleteId)
+
+	// Remove user escape details
+	_, _ = database.Pool.Exec(
+		context.Background(),
+		`DELETE FROM escapes.details where emid = $1`,
+		EMID,
+	)
+	time.Sleep(time.Second * 5)
+
+	// Confirm that all escape details have been deleted
+	var detailsCount int
+	_ = database.Pool.QueryRow(
+		context.Background(),
+		`SELECT COUNT(*) FROM escapes.details where emid = $1`,
+		EMID,
+	).Scan(&detailsCount)
+	if detailsCount > 0 {
+		log.Printf("> could not delete all escape details!")
+	}
+
+	// Remove user details/tokens
+	_, _ = database.Pool.Exec(
+		context.Background(),
+		`DELETE FROM subscribers.strava WHERE id = $1`,
+		athleteId,
+	)
+	time.Sleep(time.Second * 5)
+
+	// Confirm user details/tokens have been deleted
+	var tokensCount int
+	database.Pool.QueryRow(
+		context.Background(),
+		`SELECT COUNT(*) from subscribers.strava where id = $1`,
+		athleteId,
+	).Scan(&tokensCount)
+	if tokensCount > 0 {
+		log.Printf("> could not delete all user tokens!")
 	}
 }
 
@@ -202,6 +248,93 @@ func getStream(activityId int64, tokens Tokens) Streams {
 	return streams
 }
 
+func UpdateAthleteDetails() {
+	// getLoggedInAthlete -> https://developers.strava.com/docs/reference/
+	// look for last update time in subscribers.strava
+	// if last update is > 12 hours
+}
+
+func BackfillActivities(athleteId int64) {
+
+	// Get user tokens and update if needed.
+	tokens := getUserTokens(athleteId)
+
+	// let's just get the most recent 1k activities
+	for pageNum := 9; pageNum <= 50; pageNum++ {
+
+		// Get the current page of activities
+		activities := getLoggedInAthleteActivities(tokens, int64(pageNum))
+		for i := range activities {
+
+			// Because the "SummaryActivity" Strava response includes a simplified
+			// "summary_polyline" path, we can use this to reduce API calls.
+			if isValidActivity(activities[i]) {
+				polylinePath := geo.DecodePolyline(activities[i].Map.PolylineSummary)
+				if geo.EscapePotential(polylinePath) {
+
+					// If the current activity has potential, let's go ahead and
+					// process begin processing it.
+					log.Printf("> YES: %v (%v)", activities[i].Name, activities[i].Id)
+					_ = ProcessNewActivity(
+						StravaPost{
+							ObjectId: activities[i].Id,
+							OwnerId:  athleteId,
+						})
+				} else {
+					log.Printf("> NO: %v (%v)", activities[i].Name, activities[i].Id)
+				}
+			}
+
+			// lazy rate limit
+			time.Sleep(1 * time.Second)
+		}
+	}
+}
+
+func isValidActivity(activity Activity) bool {
+	if !activity.IsManual && (activity.SportType == "Ride" || activity.SportType == "Run") {
+		return true
+	} else {
+		return false
+	}
+}
+
+func getLoggedInAthleteActivities(tokens Tokens, page int64) []Activity {
+	log.Printf("> getting activities for strava user: %d, page = %d", tokens.AthleteId, page)
+
+	// create a new http request
+	req, _ := http.NewRequest("GET", "https://www.strava.com/api/v3/athlete/activities", nil)
+
+	// Set the url params
+	q := url.Values{}
+	q.Add("page", fmt.Sprintf("%d", page))
+	q.Add("per_page", fmt.Sprintf("%d", 30))
+
+	// Encode and set query string
+	req.URL.RawQuery = q.Encode()
+
+	// Set the authorization header
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %v", tokens.AccessToken))
+
+	// Send the request
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+
+	// Read the response body.
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		panic(err)
+	}
+
+	// Munge response body
+	var activities []Activity
+	_ = json.Unmarshal(body, &activities)
+	return activities
+}
+
 func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 
 	log.Printf("> processing new activity: %d from strava user: %d", stravaPost.ObjectId, stravaPost.OwnerId)
@@ -212,8 +345,8 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 	// Get the actual activity from Strava
 	activity := getActivity(stravaPost.ObjectId, tokens)
 
-	// We only want biking and running events for now...
-	if !activity.IsManual && (activity.SportType == "Ride" || activity.SportType == "Run") {
+	// We only want non-manual biking and running events for now...
+	if isValidActivity(activity) {
 
 		// We can reduce the number of api requests we make to strava by first
 		// checking the activity type and the polyline for a potential escape.
@@ -222,13 +355,13 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 			log.Printf("> the current activity has escape potential!")
 
 			// If the polyline shows a potential escape attempt, we need to
-			// make a second api request to strava. This is because the
+			// make an additional api request to strava. This is because the
 			// polyline only includes details about position, not time. In
 			// order to determine the validity of the escape attempt, we need
-			// to get the full gps stream.
+			// to get the full gps stream which includes the timestamp.
 			streams := getStream(stravaPost.ObjectId, tokens)
 
-			// Munge stream data into a usable path
+			// Munge stream data into a usable path of points
 			var streamPath geo.Path
 			if streams.LatLng.OriginalSize != streams.Time.OriginalSize {
 				log.Printf("> streams are not the same size!")
@@ -248,8 +381,9 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 			escapeAttempt := geo.FindBestEscape(streamPath)
 			elapsed := time.Since(startTime)
 
-			// If an actual escape attempt has been found, do some more processing
-			if escapeAttempt.StartIdx != escapeAttempt.EndIdx {
+			// If an actual escape attempt worth keeping has been found, let's
+			// do some additional processing...
+			if geo.KeepEscape(escapeAttempt) {
 
 				// Simplify the full gps stream using visvalingam
 				startIdxSimplified, endIdxSimplified, pathSimplified := geo.SimplifyEscape(
@@ -300,6 +434,8 @@ func ProcessNewActivity(stravaPost StravaPost) geo.Escape {
 				// dev
 				return escapeAttempt
 
+			} else {
+				log.Printf("> the escape that was found wasn't good enough...")
 			}
 		} else {
 			log.Printf("> no escape potential detected in polyline...")

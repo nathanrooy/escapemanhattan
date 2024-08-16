@@ -127,17 +127,38 @@
             maxZoom: 16
         });
 
+
+        // Add in the Manhattan geofence polygon
+        const escapeGeoFence = L.geoJSON(
+            {
+                'type': 'Feature',
+                'geometry': {
+                    'type': 'Polygon',
+                    'coordinates': [{{ .geofence }}],
+                }
+            },
+            {
+                style: {
+                    color: "#FE0000",
+                    opacity: 0.5,
+                    // fillColor: "#7D7463",
+                    fillOpacity: 0
+                }
+            }
+        );
+
         // establish leaflet map
         const map = L.map('map', {
             center: [40.81, -73.96],
             zoom: 11,
             minZoom:6,
-            layers: [escapeAttempts, tiles]
+            layers: [escapeAttempts, escapeGeoFence, tiles]
         });
 
         // fit map to current screen size
         map.fitBounds(escapeAttempts.getBounds());
 
+        // Initialize some selectors
         const table = document.getElementById("lb-table");
         const tableRows = table.querySelectorAll('tr');
 

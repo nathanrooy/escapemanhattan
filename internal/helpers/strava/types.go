@@ -45,7 +45,8 @@ type Activity struct {
 	Trainer            bool    `json:"trainer"`
 	SportType          string  `json:"sport_type"`
 	Map                struct {
-		Id       string `json:"id"`
-		Polyline string `json:"polyline"`
+		Id              string `json:"id"`
+		Polyline        string `json:"polyline"`
+		PolylineSummary string `json:"summary_polyline"`
 	} `json:"map"`
 }

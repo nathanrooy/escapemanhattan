@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-var geoFence Polygon = loadPolygonCSV("internal/assets/geofence.csv")
+var GeoFence Polygon = loadPolygonCSV("internal/assets/geofence.csv")
 
 func loadPolygonCSV(polyPath string) Polygon {
 
@@ -81,7 +81,7 @@ func EscapePotential(path Path) bool {
 
 	lastPoint, currentPoint := false, false
 	for i := range path.Points {
-		currentPoint = pointInPolygon(path.Points[i], geoFence)
+		currentPoint = pointInPolygon(path.Points[i], GeoFence)
 		if lastPoint == true && currentPoint == false {
 			return true
 		}
@@ -130,7 +130,7 @@ func FindBestEscape(path Path) Escape {
 	// cycle through each point in activity and precompute whether it is inside
 	// or outside of manhattan
 	for i := range path.Points {
-		path.Points[i].InsidePolygon = pointInPolygon(path.Points[i], geoFence)
+		path.Points[i].InsidePolygon = pointInPolygon(path.Points[i], GeoFence)
 	}
 
 	// iterate through each point in activity and find the best escape
@@ -147,7 +147,7 @@ func FindBestEscape(path Path) Escape {
 			if path.Points[i-1].InsidePolygon == true && path.Points[i].InsidePolygon == false {
 
 				// when a geofence exit is detected, set some initial escape values
-				escapeStartIdx = i + 1
+				escapeStartIdx = i
 				escapeInProgress = true
 			}
 
@@ -158,7 +158,7 @@ func FindBestEscape(path Path) Escape {
 				if path.Points[i].Time-path.Points[escapeStartIdx].Time <= 86400 {
 
 					// compare current escape metrics against best known attempt
-					currentEscapeDistance, geoFenceContactIdx := distanceFromManhattan(path.Points[i], geoFence)
+					currentEscapeDistance, geoFenceContactIdx := distanceFromManhattan(path.Points[i], GeoFence)
 					if currentEscapeDistance > bestEscapeDistance {
 						bestEscapeDistance = currentEscapeDistance
 						bestEscapeStartIdx = escapeStartIdx
@@ -190,40 +190,14 @@ func FindBestEscape(path Path) Escape {
 	}
 }
 
-// 	// iterate through the entire path (starting with the second point)
-// 	for idx := 1; idx < len(path.Points); idx++ {
+func KeepEscape(escape Escape) bool {
+	// Only keep escape attemps which:
+	// - A minimum of 1/2 mile in length or longer (determined by: MinEscapeDistanceMeters).
+	// - The startIdx is not the second point in the activity path (the first point outside of the geofence).
 
-// 		// only compute additional metrics after the path has touched manhattan
-// 		if path.Points[idx].InsidePolygon == false {
-
-// 			// determine if the current point represents the first point
-// 			// outside of the Manhattan perimeter. If it is, set all starting values.
-// 			if path.Points[idx-1].InsidePolygon == true && path.Points[idx].InsidePolygon == false {
-// 				exitedPerimeter = true
-// 				currentEscapeStartIdx := idx - 1
-// 			}
-
-// 			// Only compute distance / time metrics if we are in the middle of
-// 			// a valid escape attempt.
-// 			if exitedPerimeter == true {
-
-// 				// compute current escape duration
-// 				escapeDurationSec := path.Points[currentEscapeStartIdx].Time - path.Points[idx].Time
-// 				if escapeDurationSec < secondsInDay {
-
-// 					// compute the current escape distance
-
-// 				} else {
-
-// 				}
-
-// 				// determine if the current escape is the best escape so far
-
-// 			}
-// 		} else {
-
-// 			// reset some escape flags
-// 			exitedPerimeter = false
-// 		}
-// 	}
-// }
+	if escape.StartIdx != escape.EndIdx && escape.StartIdx > 1 && escape.DistanceMeters >= MinEscapeDistanceMeters {
+		return true
+	} else {
+		return false
+	}
+}
