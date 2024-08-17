@@ -39,7 +39,7 @@ func getTokensFromCode(code string) StravaResponse {
 
 	// parse response from strava
 	body, err := io.ReadAll(resp.Body)
-	log.Printf("> body: %v", body)
+	log.Printf("> body: %v", string(body))
 	if err != nil {
 		// handle error
 		log.Println("failed to parse strava response")

@@ -4,10 +4,13 @@ CREATE TABLE IF NOT EXISTS subscribers.strava (
     first_name    text       ,
     last_name     text       ,
     join_datetime timestamp  ,
+    last_update   timestamp  ,
     access_token  text       NOT NULL,
     refresh_token text       NOT NULL,
-    expires_at    integer    NOT NULL);
+    expires_at    integer    NOT NULL
+);
 
+CREATE INDEX idx_subscribers_strava ON subscribers.strava (id, emid);
 
 CREATE SCHEMA IF NOT EXISTS escapes
 

@@ -36,6 +36,11 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 
 	// Return 200 to strava per webhook docs
 	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	resp := make(map[string]string)
+	resp["message"] = "Status OK"
+	jsonResp, _ := json.Marshal(resp)
+	w.Write(jsonResp)
 
 	// Only process specific event types
 	if stravaPost.AspectType == "create" && stravaPost.ObjectType == "activity" {
@@ -43,16 +48,13 @@ func process_webhook_post(w http.ResponseWriter, r *http.Request) {
 		// Update some user details while we're here
 		//strava.UpdateAthleteDetails()
 
-		// process latest strava user activity
-		defer strava.ProcessNewActivity(stravaPost)
+		// Process latest Strava user activity
+		strava.ProcessNewActivity(stravaPost)
 
 	} else if stravaPost.Updates.Authorized == "false" {
 
-		// Return 200 to strava per webhook docs
-		w.WriteHeader(http.StatusOK)
-
-		// delete strava user when authorization has been removed
-		defer strava.DeleteUser(stravaPost.OwnerId)
+		// Delete Strava user when authorization has been removed
+		strava.DeleteUser(stravaPost.OwnerId)
 	}
 
 }

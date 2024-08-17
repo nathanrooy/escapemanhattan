@@ -106,7 +106,7 @@ func GetEMID(athleteId string, platform string) (string, error) {
 	}
 	err := Pool.QueryRow(context.Background(), sql, athleteId).Scan(&emid)
 	if err != nil {
-		log.Println("> Error:", err)
+		log.Printf("> Could not find EMID for %v %v: %v", athleteId, platform, err)
 	}
 	return emid, err
 }

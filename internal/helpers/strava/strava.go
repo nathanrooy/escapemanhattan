@@ -25,13 +25,13 @@ func AddNewUser(athleteId int64, accessToken string, refreshToken string, expire
 
 	// Prepare SQL
 	sql := fmt.Sprintf(
-		`INSERT INTO %s.subscribers.strava (id, emid, first_name, last_name, join_datetime, access_token, refresh_token, expires_at) VALUES($1, $2, $3, $4, $5, $6, $7, $8)`,
+		`INSERT INTO %s.subscribers.strava (id, emid, first_name, last_name, join_datetime, last_update, access_token, refresh_token, expires_at) VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		os.Getenv("DB_DATABASE"),
 	)
 
 	// Add new user
 	emid := database.NextEMID()
-	result, err := database.Pool.Exec(context.Background(), sql, athleteId, emid, firstName, lastName, joinTimeStamp, accessToken, refreshToken, expiresAt)
+	result, err := database.Pool.Exec(context.Background(), sql, athleteId, emid, firstName, lastName, joinTimeStamp, joinTimeStamp, accessToken, refreshToken, expiresAt)
 	if err != nil {
 		log.Printf("> db-err: %s\n", err)
 	}
@@ -67,7 +67,7 @@ func DeleteUser(athleteId int64) {
 		EMID,
 	).Scan(&pathCount)
 	if pathCount > 0 {
-		log.Printf("was not able to remove all paths!")
+		log.Printf("Failed to delete all escape paths!")
 	}
 
 	// Remove user escape details
@@ -86,7 +86,7 @@ func DeleteUser(athleteId int64) {
 		EMID,
 	).Scan(&detailsCount)
 	if detailsCount > 0 {
-		log.Printf("> could not delete all escape details!")
+		log.Printf("> Failed to delete all escape details!")
 	}
 
 	// Remove user details/tokens
@@ -105,7 +105,14 @@ func DeleteUser(athleteId int64) {
 		athleteId,
 	).Scan(&tokensCount)
 	if tokensCount > 0 {
-		log.Printf("> could not delete all user tokens!")
+		log.Printf("> Failed to delete all user tokens!")
+	}
+
+	// Final confirmation
+	if pathCount == 0 && detailsCount == 0 && tokensCount == 0 {
+		log.Printf("> Successfully deleted all data for Strava user: %v", athleteId)
+	} else {
+		log.Printf("> Failed to delete all data for Strava user: %v", athleteId)
 	}
 }
 
