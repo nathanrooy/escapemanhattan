@@ -49,70 +49,73 @@ func DeleteUser(athleteId int64) {
 	log.Printf("> Deleting strava user: %d\n", athleteId)
 
 	// Get user EMID
-	EMID, _ := database.GetEMID(strconv.FormatInt(athleteId, 10), "strava")
-
-	// Remove user escape paths
-	_, _ = database.Pool.Exec(
-		context.Background(),
-		`DELETE FROM escapes.paths where emid = $1`,
-		EMID,
-	)
-	time.Sleep(time.Second * 5)
-
-	// Confirm that all paths have been deleted
-	var pathCount int
-	_ = database.Pool.QueryRow(
-		context.Background(),
-		`SELECT COUNT(*) FROM escapes.paths where emid = $1`,
-		EMID,
-	).Scan(&pathCount)
-	if pathCount > 0 {
-		log.Printf("Failed to delete all escape paths!")
-	}
-
-	// Remove user escape details
-	_, _ = database.Pool.Exec(
-		context.Background(),
-		`DELETE FROM escapes.details where emid = $1`,
-		EMID,
-	)
-	time.Sleep(time.Second * 5)
-
-	// Confirm that all escape details have been deleted
-	var detailsCount int
-	_ = database.Pool.QueryRow(
-		context.Background(),
-		`SELECT COUNT(*) FROM escapes.details where emid = $1`,
-		EMID,
-	).Scan(&detailsCount)
-	if detailsCount > 0 {
-		log.Printf("> Failed to delete all escape details!")
-	}
-
-	// Remove user details/tokens
-	_, _ = database.Pool.Exec(
-		context.Background(),
-		`DELETE FROM subscribers.strava WHERE id = $1`,
-		athleteId,
-	)
-	time.Sleep(time.Second * 5)
-
-	// Confirm user details/tokens have been deleted
-	var tokensCount int
-	database.Pool.QueryRow(
-		context.Background(),
-		`SELECT COUNT(*) from subscribers.strava where id = $1`,
-		athleteId,
-	).Scan(&tokensCount)
-	if tokensCount > 0 {
-		log.Printf("> Failed to delete all user tokens!")
-	}
-
-	// Final confirmation
-	if pathCount == 0 && detailsCount == 0 && tokensCount == 0 {
-		log.Printf("> Successfully deleted all data for Strava user: %v", athleteId)
+	EMID, err := database.GetEMID(strconv.FormatInt(athleteId, 10), "strava")
+	if err != nil {
+		log.Printf("> Could not get EMID. Failed to delete user data...")
 	} else {
-		log.Printf("> Failed to delete all data for Strava user: %v", athleteId)
+		// Remove user escape paths
+		_, _ = database.Pool.Exec(
+			context.Background(),
+			`DELETE FROM escapes.paths where emid = $1`,
+			EMID,
+		)
+		time.Sleep(time.Second * 5)
+
+		// Confirm that all paths have been deleted
+		var pathCount int
+		_ = database.Pool.QueryRow(
+			context.Background(),
+			`SELECT COUNT(*) FROM escapes.paths where emid = $1`,
+			EMID,
+		).Scan(&pathCount)
+		if pathCount > 0 {
+			log.Printf("Failed to delete all escape paths!")
+		}
+
+		// Remove user escape details
+		_, _ = database.Pool.Exec(
+			context.Background(),
+			`DELETE FROM escapes.details where emid = $1`,
+			EMID,
+		)
+		time.Sleep(time.Second * 5)
+
+		// Confirm that all escape details have been deleted
+		var detailsCount int
+		_ = database.Pool.QueryRow(
+			context.Background(),
+			`SELECT COUNT(*) FROM escapes.details where emid = $1`,
+			EMID,
+		).Scan(&detailsCount)
+		if detailsCount > 0 {
+			log.Printf("> Failed to delete all escape details!")
+		}
+
+		// Remove user details/tokens
+		_, _ = database.Pool.Exec(
+			context.Background(),
+			`DELETE FROM subscribers.strava WHERE id = $1`,
+			athleteId,
+		)
+		time.Sleep(time.Second * 5)
+
+		// Confirm user details/tokens have been deleted
+		var tokensCount int
+		database.Pool.QueryRow(
+			context.Background(),
+			`SELECT COUNT(*) from subscribers.strava where id = $1`,
+			athleteId,
+		).Scan(&tokensCount)
+		if tokensCount > 0 {
+			log.Printf("> Failed to delete all user tokens!")
+		}
+
+		// Final confirmation
+		if pathCount == 0 && detailsCount == 0 && tokensCount == 0 {
+			log.Printf("> Successfully deleted all data for Strava user: %v", athleteId)
+		} else {
+			log.Printf("> Failed to delete all data for Strava user: %v", athleteId)
+		}
 	}
 }
 
