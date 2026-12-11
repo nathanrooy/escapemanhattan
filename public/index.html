@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escape Manhattan</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+</head>
+<body style="margin: 0;">
+  <div id="map" style="position: fixed; inset: 0; width: 100vw; height: 100vh;"></div>
+
+  <aside id="leaderboard" style="position: fixed; top: 16px; left: 16px; z-index: 10; background: #fff; padding: 12px;">
+    <form id="upload-form">
+      <input id="gpx-input" name="gpx" type="file" accept=".gpx" required />
+      <button type="submit">Upload GPX</button>
+    </form>
+    <pre id="result"></pre>
+  </aside>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
