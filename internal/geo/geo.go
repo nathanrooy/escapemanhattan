@@ -28,7 +28,7 @@ type Escape struct {
 	EndIdx             int64 // index of last GPS point on or before PointFurthest
 	PointExit          Point // interpolated geofence exit point
 	PointFurthest      Point // farthest point within 24h (trackpoint or 24h interpolated)
-	GeoFenceContactIdx int64
+	PointManhattan     Point // nearest geofence point to PointFurthest
 }
 
 //go:embed geofence.csv
@@ -78,18 +78,18 @@ func isCCW(poly []Point) bool {
 }
 
 // find the shortest distance from a point to a polygon
-func distanceFromManhattan(point Point, poly []Point) (float64, int64) {
+func distanceFromManhattan(point Point, poly []Point) (float64, Point) {
 	var dist float64 = 0
 	var shortestDist float64 = Haversine(point, poly[0])
-	var shortestIdx int64
+	var shortestIdx int
 	for i := 1; i < len(poly); i++ {
 		dist = Haversine(point, poly[i])
 		if dist < shortestDist {
 			shortestDist = dist
-			shortestIdx = int64(i)
+			shortestIdx = i
 		}
 	}
-	return shortestDist, shortestIdx
+	return shortestDist, poly[shortestIdx]
 }
 
 func pointInPolygon(point Point, poly []Point) bool {
@@ -160,26 +160,26 @@ func FindBestEscape(points []Point) Escape {
 
 	// iterate through each point in activity and find the best escape
 	var (
-		escapeStartIdx        int64
-		escapeExitPt          Point
-		escapeInProgress      bool
-		bestEscapeDistance    float64
-		bestEscapeStartIdx    int64
-		bestEscapeEndIdx      int64
-		bestPointExit         Point
-		bestPointFurthest     Point
-		bestEscapeGeoFenceIdx int64
+		escapeStartIdx     int64
+		escapeExitPt       Point
+		escapeInProgress   bool
+		bestEscapeDistance float64
+		bestEscapeStartIdx int64
+		bestEscapeEndIdx   int64
+		bestPointExit      Point
+		bestPointFurthest  Point
+		bestPointManhattan Point
 	)
 
 	scoreCandidate := func(pt Point, endIdx int64) {
-		dist, contactIdx := distanceFromManhattan(pt, GeoFence)
+		dist, nearestPt := distanceFromManhattan(pt, GeoFence)
 		if dist > bestEscapeDistance {
 			bestEscapeDistance = dist
 			bestEscapeStartIdx = escapeStartIdx
 			bestEscapeEndIdx = endIdx
 			bestPointExit = escapeExitPt
 			bestPointFurthest = pt
-			bestEscapeGeoFenceIdx = contactIdx
+			bestPointManhattan = nearestPt
 		}
 	}
 
@@ -254,7 +254,7 @@ func FindBestEscape(points []Point) Escape {
 		EndIdx:             bestEscapeEndIdx,
 		PointExit:          bestPointExit,
 		PointFurthest:      bestPointFurthest,
-		GeoFenceContactIdx: bestEscapeGeoFenceIdx,
+		PointManhattan:     bestPointManhattan,
 	}
 }
 
