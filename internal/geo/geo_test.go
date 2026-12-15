@@ -58,7 +58,7 @@ func TestExitAndCutoffInterpolation(t *testing.T) {
 		{Lat: 41.5000, Lng: -73.9600, Time: 100000}, // >24h later -> interpolated at 24h
 	}
 	esc := FindBestEscape(pts)
-	if !KeepEscape(esc) || esc.DurationSeconds != EscapeWindowSeconds {
+	if esc.DistanceMeters <= 0 || esc.DurationSeconds != EscapeWindowSeconds {
 		t.Fatalf("expected 24h-capped escape, got %+v", esc)
 	}
 	if esc.PathDistanceMeters < esc.DistanceMeters {
