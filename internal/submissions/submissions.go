@@ -41,6 +41,9 @@ type Submission struct {
 	DtRLE           string  `json:"dt_rle"`
 	Polyline        string  `json:"polyline"`
 	EscapeMeters    float64 `json:"escape_meters"`
+	PathBefore      string  `json:"path_before,omitempty"`
+	PathEscape      string  `json:"path_escape,omitempty"`
+	PathAfter       string  `json:"path_after,omitempty"`
 }
 
 // validate basic metadata and encode the full-resolution GPX track
@@ -79,8 +82,9 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 		return Submission{}, errors.New("track must contain at least 2 points")
 	}
 
-	// compute best escape distance (meters)
+	// compute best escape and simplified visualization segments
 	esc := geo.FindBestEscape(track.Points)
+	beforePts, escapePts, afterPts := geo.SimplifyEscape(esc, track.Points)
 
 	// encode the full-resolution GPX track and timestamp
 	pline := geo.EncodePolyline(track.Points)
@@ -97,6 +101,9 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 		DtRLE:           dtRLE,
 		Polyline:        pline,
 		EscapeMeters:    esc.DistanceMeters,
+		PathBefore:      geo.EncodePolyline(beforePts),
+		PathEscape:      geo.EncodePolyline(escapePts),
+		PathAfter:       geo.EncodePolyline(afterPts),
 	}, nil
 }
 

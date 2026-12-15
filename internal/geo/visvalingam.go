@@ -1,17 +1,20 @@
 package geo
 
 import (
-	"log"
-
 	"github.com/fogleman/visvalingam"
 )
 
 const VisvalingamThreshold float64 = 0.000000005
 
 func Simplify(points []Point, threshold float64) []Point {
+	if len(points) <= 2 {
+		out := make([]Point, len(points))
+		copy(out, points)
+		return out
+	}
 
-	// Munge geo.path points into visvalingam points
-	var coords = make([]visvalingam.Point, len(points))
+	// munge geo points into visvalingam points
+	coords := make([]visvalingam.Point, len(points))
 	for i := range points {
 		coords[i] = visvalingam.Point{
 			X: points[i].Lng,
@@ -19,11 +22,11 @@ func Simplify(points []Point, threshold float64) []Point {
 		}
 	}
 
-	// Simplify path
+	// simplify path
 	coordsSimple := visvalingam.Simplify(coords, threshold)
 
-	// Munge visvalingam points back into geo.points
-	var simplifiedPath = make([]Point, len(coordsSimple))
+	// munge visvalingam points back into geo points
+	simplifiedPath := make([]Point, len(coordsSimple))
 	for i := range coordsSimple {
 		simplifiedPath[i] = Point{
 			Lat: coordsSimple[i].Y,
@@ -34,42 +37,19 @@ func Simplify(points []Point, threshold float64) []Point {
 	return simplifiedPath
 }
 
-func SimplifyEscape(startIdx int64, endIdx int64, points []Point) (int64, int64, []Point) {
-
-	// Split the escape attempt into the before/during/after segments so we
-	// preserve the correct endpoints
-	escapeBefore := Simplify(points[:startIdx+1], VisvalingamThreshold)
-	escapeDuring := Simplify(points[startIdx:endIdx+1], VisvalingamThreshold)
-
-	// Edge case: when the last point of the escape is also the last point in
-	// the activity path.
-	var escapeAfter []Point
-	if endIdx+1 != int64(len(points)) {
-		escapeAfter = Simplify(points[endIdx:], VisvalingamThreshold)
-	} else {
-		log.Printf("> escape endpoint is the last point in the activity path!")
+// split the activity into simplified before, escape, and after segments
+// so the exact exit and farthest endpoints stay anchored for visualization.
+func SimplifyEscape(esc Escape, points []Point) (before, escape, after []Point) {
+	if len(points) == 0 || esc.EndIdx <= esc.StartIdx || esc.StartIdx < 0 || esc.EndIdx >= int64(len(points)) {
+		return nil, nil, nil
 	}
 
-	// Determine the number of points in the fully assembled simplified path.
-	var simplifiedSize int
-	if len(escapeAfter) > 0 {
-		simplifiedSize = len(escapeBefore) + len(escapeDuring) + len(escapeAfter) - 2
-	} else {
-		simplifiedSize = len(escapeBefore) + len(escapeDuring) - 1
+	if esc.StartIdx > 0 {
+		before = Simplify(points[:esc.StartIdx+1], VisvalingamThreshold)
 	}
-
-	// Join segments back together into a single path while also eliminating
-	// overlapping points.
-	var simplifiedPath = make([]Point, simplifiedSize)
-	copy(simplifiedPath[:len(escapeBefore)], escapeBefore)
-	copy(simplifiedPath[len(escapeBefore):len(escapeBefore)+len(escapeDuring)-1], escapeDuring[1:])
-	if len(escapeAfter) > 0 {
-		copy(simplifiedPath[len(escapeBefore)+len(escapeDuring)-1:], escapeAfter[1:])
+	escape = Simplify(points[esc.StartIdx:esc.EndIdx+1], VisvalingamThreshold)
+	if esc.EndIdx < int64(len(points)-1) {
+		after = Simplify(points[esc.EndIdx:], VisvalingamThreshold)
 	}
-
-	log.Printf("path simplification results: before=%v, after=%v, reduction=%0.2f%%", len(points), simplifiedSize, 100*(float64(len(points)-simplifiedSize)/float64(len(points))))
-
-	startIdxNew := int64(len(escapeBefore))
-	endIdxNew := int64(len(escapeBefore) + len(escapeDuring) - 2)
-	return startIdxNew, endIdxNew, simplifiedPath
+	return before, escape, after
 }
