@@ -61,6 +61,9 @@ func TestExitAndCutoffInterpolation(t *testing.T) {
 	if !KeepEscape(esc) || esc.DurationSeconds != EscapeWindowSeconds {
 		t.Fatalf("expected 24h-capped escape, got %+v", esc)
 	}
+	if esc.PathDistanceMeters < esc.DistanceMeters {
+		t.Fatalf("expected PathDistanceMeters (%.2f) >= DistanceMeters (%.2f)", esc.PathDistanceMeters, esc.DistanceMeters)
+	}
 	if esc.PointExit.Time <= pts[1].Time || esc.PointExit.Time >= pts[2].Time {
 		t.Fatalf("expected interpolated exit time between %d and %d, got %d", pts[1].Time, pts[2].Time, esc.PointExit.Time)
 	}

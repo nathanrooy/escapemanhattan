@@ -22,6 +22,7 @@ type Point struct {
 
 type Escape struct {
 	DistanceMeters     float64
+	PathDistanceMeters float64
 	DurationSeconds    int64
 	StartIdx           int64 // index of first GPS point outside geofence
 	EndIdx             int64 // index of last GPS point on or before PointFurthest
@@ -224,9 +225,19 @@ func FindBestEscape(points []Point) Escape {
 		prevInside = currInside
 	}
 
-	var durationSeconds int64
+	var (
+		durationSeconds    int64
+		pathDistanceMeters float64
+	)
 	if bestEscapeDistance > 0 {
 		durationSeconds = bestPointFurthest.Time - bestPointExit.Time
+		prev := bestPointExit
+		for i := bestEscapeStartIdx; i <= bestEscapeEndIdx; i++ {
+			pathDistanceMeters += Haversine(prev, points[i])
+			prev = points[i]
+		}
+		pathDistanceMeters += Haversine(prev, bestPointFurthest)
+
 		log.Printf("best escape:\n")
 		log.Printf("    start position: (%f, %f)", bestPointExit.Lat, bestPointExit.Lng)
 		log.Printf("      end position: (%f, %f)", bestPointFurthest.Lat, bestPointFurthest.Lng)
@@ -237,6 +248,7 @@ func FindBestEscape(points []Point) Escape {
 	// munge into Escape object and return
 	return Escape{
 		DistanceMeters:     bestEscapeDistance,
+		PathDistanceMeters: pathDistanceMeters,
 		DurationSeconds:    durationSeconds,
 		StartIdx:           bestEscapeStartIdx,
 		EndIdx:             bestEscapeEndIdx,

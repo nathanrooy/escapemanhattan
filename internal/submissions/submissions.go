@@ -32,18 +32,20 @@ type Metadata struct {
 
 // full-resolution record committed to the submissions repo via PR.
 type Submission struct {
-	AthleteName     string  `json:"athlete_name"`
-	Category        string  `json:"category"`
-	Title           string  `json:"title"`
-	Date            string  `json:"date"`
-	VerificationURL string  `json:"verification_url"`
-	StartTime       int64   `json:"start_time"`
-	DtRLE           string  `json:"dt_rle"`
-	Polyline        string  `json:"polyline"`
-	EscapeMeters    float64 `json:"escape_meters"`
-	PathBefore      string  `json:"path_before,omitempty"`
-	PathEscape      string  `json:"path_escape,omitempty"`
-	PathAfter       string  `json:"path_after,omitempty"`
+	AthleteName      string  `json:"athlete_name"`
+	Category         string  `json:"category"`
+	Title            string  `json:"title"`
+	Date             string  `json:"date"`
+	VerificationURL  string  `json:"verification_url"`
+	StartTime        int64   `json:"start_time"`
+	DtRLE            string  `json:"dt_rle"`
+	Polyline         string  `json:"polyline"`
+	EscapeMeters     float64 `json:"escape_meters"`
+	EscapePathMeters float64 `json:"escape_path_meters"`
+	DurationSeconds  int64   `json:"duration_seconds"`
+	PathBefore       string  `json:"path_before,omitempty"`
+	PathEscape       string  `json:"path_escape,omitempty"`
+	PathAfter        string  `json:"path_after,omitempty"`
 }
 
 // validate basic metadata and encode the full-resolution GPX track
@@ -92,18 +94,20 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 	dtRLE := EncodeTimeDeltas(track.Points)
 
 	return Submission{
-		AthleteName:     athlete,
-		Category:        cat,
-		Title:           title,
-		Date:            track.Date,
-		VerificationURL: verURL,
-		StartTime:       startTime,
-		DtRLE:           dtRLE,
-		Polyline:        pline,
-		EscapeMeters:    esc.DistanceMeters,
-		PathBefore:      geo.EncodePolyline(beforePts),
-		PathEscape:      geo.EncodePolyline(escapePts),
-		PathAfter:       geo.EncodePolyline(afterPts),
+		AthleteName:      athlete,
+		Category:         cat,
+		Title:            title,
+		Date:             track.Date,
+		VerificationURL:  verURL,
+		StartTime:        startTime,
+		DtRLE:            dtRLE,
+		Polyline:         pline,
+		EscapeMeters:     esc.DistanceMeters,
+		EscapePathMeters: esc.PathDistanceMeters,
+		DurationSeconds:  esc.DurationSeconds,
+		PathBefore:       geo.EncodePolyline(beforePts),
+		PathEscape:       geo.EncodePolyline(escapePts),
+		PathAfter:        geo.EncodePolyline(afterPts),
 	}, nil
 }
 
