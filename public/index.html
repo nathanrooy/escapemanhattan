@@ -11,7 +11,14 @@
   <div id="map" style="position: fixed; inset: 0; width: 100vw; height: 100vh;"></div>
 
   <aside id="leaderboard" style="position: fixed; top: 16px; left: 16px; z-index: 10; background: #fff; padding: 12px;">
-    <form id="upload-form">
+    <form id="upload-form" style="display: flex; flex-direction: column; gap: 6px;">
+      <select name="category">
+        <option value="bike">bike</option>
+        <option value="foot">foot</option>
+      </select>
+      <input name="athlete_name" type="text" placeholder="Athlete Name" required />
+      <input name="title" type="text" placeholder="Activity Title (optional)" />
+      <input name="verification_url" type="url" placeholder="https://www.strava.com/activities/..." required />
       <input id="gpx-input" name="gpx" type="file" accept=".gpx" required />
       <button type="submit">Upload GPX</button>
     </form>

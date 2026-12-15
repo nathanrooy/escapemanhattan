@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +20,113 @@ type GPXTrack struct {
 	Type string
 	Date string // YYYY-MM-DD (UTC) of first trackpoint
 	Path geo.Path
+}
+
+// holds user-supplied form details accompanying a GPX upload
+type Metadata struct {
+	AthleteName     string
+	Category        string // "bike" | "foot"
+	Title           string
+	VerificationURL string
+}
+
+// full-resolution record committed to the submissions repo via PR.
+type Submission struct {
+	AthleteName     string `json:"athlete_name"`
+	Category        string `json:"category"`
+	Title           string `json:"title"`
+	Date            string `json:"date"`
+	VerificationURL string `json:"verification_url"`
+	StartTime       int64  `json:"start_time"`
+	DtRLE           string `json:"dt_rle"`
+	Polyline        string `json:"polyline"`
+}
+
+// validate basic metadata and encode the full-resolution GPX track
+func Build(track GPXTrack, meta Metadata) (Submission, error) {
+
+	// validate category
+	cat := strings.ToLower(strings.TrimSpace(meta.Category))
+	if cat != "bike" && cat != "foot" {
+		return Submission{}, fmt.Errorf("invalid category %q: must be 'bike' or 'foot'", meta.Category)
+	}
+
+	// validate that a name is present
+	athlete := strings.TrimSpace(meta.AthleteName)
+	if athlete == "" {
+		return Submission{}, errors.New("athlete_name is required")
+	}
+
+	// validate that a verification url is present
+	verURL := strings.TrimSpace(meta.VerificationURL)
+	u, err := url.Parse(verURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return Submission{}, errors.New("verification_url must be a valid http(s) URL")
+	}
+
+	// build the title from the track name or a default...
+	title := strings.TrimSpace(meta.Title)
+	if title == "" {
+		title = strings.TrimSpace(track.Name)
+	}
+	if title == "" {
+		title = "Untitled Submission"
+	}
+
+	// track is too short...
+	if len(track.Path.Points) < 2 {
+		return Submission{}, errors.New("track must contain at least 2 points")
+	}
+
+	// encode the full-resolution GPX track and timestamp
+	pline := geo.EncodePolyline(track.Path.Points)
+	startTime := track.Path.Points[0].Time
+	dtRLE := EncodeTimeDeltas(track.Path.Points)
+
+	return Submission{
+		AthleteName:     athlete,
+		Category:        cat,
+		Title:           title,
+		Date:            track.Date,
+		VerificationURL: verURL,
+		StartTime:       startTime,
+		DtRLE:           dtRLE,
+		Polyline:        pline,
+	}, nil
+}
+
+// encodes per-point timestamp deltas in seconds (lossless).
+func EncodeTimeDeltas(points []geo.Point) string {
+	if len(points) <= 1 {
+		return ""
+	}
+	var b strings.Builder
+	curDelta := points[1].Time - points[0].Time
+	count := 1
+
+	flush := func(d int64, c int) {
+		if b.Len() > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.FormatInt(d, 10))
+		if c > 1 {
+			b.WriteByte('x')
+			b.WriteString(strconv.Itoa(c))
+		}
+	}
+
+	for i := 2; i < len(points); i++ {
+		dt := points[i].Time - points[i-1].Time
+		if dt == curDelta {
+			count++
+		} else {
+			flush(curDelta, count)
+			curDelta = dt
+			count = 1
+		}
+	}
+	flush(curDelta, count)
+	return b.String()
 }
 
 type xmlGPX struct {
