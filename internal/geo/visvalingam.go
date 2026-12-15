@@ -6,6 +6,8 @@ import (
 	"github.com/fogleman/visvalingam"
 )
 
+const VisvalingamThreshold float64 = 0.000000005
+
 func Simplify(points []Point, threshold float64) []Point {
 
 	// Munge geo.path points into visvalingam points
@@ -32,18 +34,18 @@ func Simplify(points []Point, threshold float64) []Point {
 	return simplifiedPath
 }
 
-func SimplifyEscape(startIdx int64, endIdx int64, path Path) (int64, int64, []Point) {
+func SimplifyEscape(startIdx int64, endIdx int64, points []Point) (int64, int64, []Point) {
 
 	// Split the escape attempt into the before/during/after segments so we
 	// preserve the correct endpoints
-	escapeBefore := Simplify(path.Points[:startIdx+1], VisvalingamThreshold)
-	escapeDuring := Simplify(path.Points[startIdx:endIdx+1], VisvalingamThreshold)
+	escapeBefore := Simplify(points[:startIdx+1], VisvalingamThreshold)
+	escapeDuring := Simplify(points[startIdx:endIdx+1], VisvalingamThreshold)
 
 	// Edge case: when the last point of the escape is also the last point in
 	// the activity path.
 	var escapeAfter []Point
-	if endIdx+1 != int64(len(path.Points)) {
-		escapeAfter = Simplify(path.Points[endIdx:], VisvalingamThreshold)
+	if endIdx+1 != int64(len(points)) {
+		escapeAfter = Simplify(points[endIdx:], VisvalingamThreshold)
 	} else {
 		log.Printf("> escape endpoint is the last point in the activity path!")
 	}
@@ -65,7 +67,7 @@ func SimplifyEscape(startIdx int64, endIdx int64, path Path) (int64, int64, []Po
 		copy(simplifiedPath[len(escapeBefore)+len(escapeDuring)-1:], escapeAfter[1:])
 	}
 
-	log.Printf("path simplification results: before=%v, after=%v, reduction=%0.2f%%", len(path.Points), simplifiedSize, 100*(float64(len(path.Points)-simplifiedSize)/float64(len(path.Points))))
+	log.Printf("path simplification results: before=%v, after=%v, reduction=%0.2f%%", len(points), simplifiedSize, 100*(float64(len(points)-simplifiedSize)/float64(len(points))))
 
 	startIdxNew := int64(len(escapeBefore))
 	endIdxNew := int64(len(escapeBefore) + len(escapeDuring) - 2)

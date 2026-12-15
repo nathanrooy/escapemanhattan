@@ -16,10 +16,10 @@ import (
 
 // raw lat/lng and basic metadata
 type GPXTrack struct {
-	Name string
-	Type string
-	Date string // YYYY-MM-DD (UTC) of first trackpoint
-	Path geo.Path
+	Name   string
+	Type   string
+	Date   string // YYYY-MM-DD (UTC) of first trackpoint
+	Points []geo.Point
 }
 
 // holds user-supplied form details accompanying a GPX upload
@@ -32,14 +32,15 @@ type Metadata struct {
 
 // full-resolution record committed to the submissions repo via PR.
 type Submission struct {
-	AthleteName     string `json:"athlete_name"`
-	Category        string `json:"category"`
-	Title           string `json:"title"`
-	Date            string `json:"date"`
-	VerificationURL string `json:"verification_url"`
-	StartTime       int64  `json:"start_time"`
-	DtRLE           string `json:"dt_rle"`
-	Polyline        string `json:"polyline"`
+	AthleteName     string  `json:"athlete_name"`
+	Category        string  `json:"category"`
+	Title           string  `json:"title"`
+	Date            string  `json:"date"`
+	VerificationURL string  `json:"verification_url"`
+	StartTime       int64   `json:"start_time"`
+	DtRLE           string  `json:"dt_rle"`
+	Polyline        string  `json:"polyline"`
+	EscapeMeters    float64 `json:"escape_meters"`
 }
 
 // validate basic metadata and encode the full-resolution GPX track
@@ -74,14 +75,17 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 	}
 
 	// track is too short...
-	if len(track.Path.Points) < 2 {
+	if len(track.Points) < 2 {
 		return Submission{}, errors.New("track must contain at least 2 points")
 	}
 
+	// compute best escape distance (meters)
+	esc := geo.FindBestEscape(track.Points)
+
 	// encode the full-resolution GPX track and timestamp
-	pline := geo.EncodePolyline(track.Path.Points)
-	startTime := track.Path.Points[0].Time
-	dtRLE := EncodeTimeDeltas(track.Path.Points)
+	pline := geo.EncodePolyline(track.Points)
+	startTime := track.Points[0].Time
+	dtRLE := EncodeTimeDeltas(track.Points)
 
 	return Submission{
 		AthleteName:     athlete,
@@ -92,6 +96,7 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 		StartTime:       startTime,
 		DtRLE:           dtRLE,
 		Polyline:        pline,
+		EscapeMeters:    esc.DistanceMeters,
 	}, nil
 }
 
@@ -206,10 +211,10 @@ func ParseGPX(r io.Reader) (GPXTrack, error) {
 	}
 
 	return GPXTrack{
-		Name: name,
-		Type: activityType,
-		Date: time.Unix(points[0].Time, 0).UTC().Format("2006-01-02"),
-		Path: geo.Path{Points: points},
+		Name:   name,
+		Type:   activityType,
+		Date:   time.Unix(points[0].Time, 0).UTC().Format("2006-01-02"),
+		Points: points,
 	}, nil
 }
 

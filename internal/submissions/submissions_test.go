@@ -28,11 +28,11 @@ func TestParseGPXValid(t *testing.T) {
 	if track.Name != "Escape New York" || track.Type != "cycling" || track.Date != "2019-09-21" {
 		t.Fatalf("unexpected track metadata: %+v", track)
 	}
-	if len(track.Path.Points) != 3 {
-		t.Fatalf("expected 3 points, got %d", len(track.Path.Points))
+	if len(track.Points) != 3 {
+		t.Fatalf("expected 3 points, got %d", len(track.Points))
 	}
-	if track.Path.Points[0].Lat != 40.813081 || track.Path.Points[0].Lng != -73.962638 {
-		t.Fatalf("unexpected first point: %+v", track.Path.Points[0])
+	if track.Points[0].Lat != 40.813081 || track.Points[0].Lng != -73.962638 {
+		t.Fatalf("unexpected first point: %+v", track.Points[0])
 	}
 }
 

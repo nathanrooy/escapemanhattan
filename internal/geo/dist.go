@@ -17,13 +17,17 @@ func Haversine(p1 Point, p2 Point) float64 {
 			math.Cos(p2.Lat*DTOR)*
 			math.Pow(math.Sin(half_delta_lambda), 2))
 
+	// clamp to valid domain for acos
+	if a > 1.0 {
+		a = 1.0
+	}
 	return R * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
-func PathDistance(path Path) float64 {
+func PathDistance(points []Point) float64 {
 	var distanceMeters float64 = 0
-	for i := 0; i < len(path.Points)-1; i++ {
-		distanceMeters += Haversine(path.Points[i], path.Points[i+1])
+	for i := 0; i < len(points)-1; i++ {
+		distanceMeters += Haversine(points[i], points[i+1])
 	}
 	return distanceMeters
 }

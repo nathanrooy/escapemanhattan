@@ -96,7 +96,7 @@ func Submit(w http.ResponseWriter, r *http.Request) {
 	prTitle := fmt.Sprintf("[%s] %s — %s", sub.Category, sub.AthleteName, sub.Title)
 	prBody := fmt.Sprintf(
 		"- **Athlete:** %s\n- **Category:** `%s`\n- **Activity:** %s (%s)\n- **Verification Link:** %s\n- **Trackpoints:** %d\n",
-		sub.AthleteName, sub.Category, sub.Title, sub.Date, sub.VerificationURL, len(track.Path.Points),
+		sub.AthleteName, sub.Category, sub.Title, sub.Date, sub.VerificationURL, len(track.Points),
 	)
 
 	prRes, err := gh.CreateSubmissionPR(r.Context(), github.PRRequest{
@@ -115,7 +115,7 @@ func Submit(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusCreated, submitResponse{
 		Path:     filePath,
-		Points:   len(track.Path.Points),
+		Points:   len(track.Points),
 		PRNumber: prRes.Number,
 		PRURL:    prRes.URL,
 	})
