@@ -9,9 +9,6 @@ import (
 	"strconv"
 )
 
-const MetersInMile float64 = 1609.344
-const MinEscapeDistanceMeters float64 = MetersInMile * 0.5
-
 const EscapeWindowSeconds int64 = 86400
 
 type Point struct {
@@ -256,8 +253,4 @@ func FindBestEscape(points []Point) Escape {
 		PointFurthest:      bestPointFurthest,
 		PointManhattan:     bestPointManhattan,
 	}
-}
-
-func KeepEscape(escape Escape) bool {
-	return escape.DistanceMeters >= MinEscapeDistanceMeters
 }

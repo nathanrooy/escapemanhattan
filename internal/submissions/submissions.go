@@ -85,19 +85,23 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 		return Submission{}, errors.New("track must contain at least 2 points")
 	}
 
-	// compute best escape and simplified visualization segments
+	// compute best escape and reject non-qualifying tracks
 	esc := geo.FindBestEscape(track.Points)
+	if esc.DistanceMeters == 0 {
+		return Submission{}, errors.New("GPX track does not exit Manhattan")
+	}
+	// reject escape attempts less than 0.5 miles (804... meters)
+	if esc.DistanceMeters < 804.672 {
+		return Submission{}, fmt.Errorf("escape distance (%.2f m) is below the %.2f m minimum", esc.DistanceMeters, 804.672)
+	}
+
+	// simplify visualization segments
 	beforePts, escapePts, afterPts := geo.SimplifyEscape(esc, track.Points)
 
 	// encode the full-resolution GPX track and timestamp
 	pline := geo.EncodePolyline(track.Points)
 	startTime := track.Points[0].Time
 	dtRLE := EncodeTimeDeltas(track.Points)
-
-	var pointManhattan []float64
-	if esc.DistanceMeters > 0 {
-		pointManhattan = []float64{esc.PointManhattan.Lng, esc.PointManhattan.Lat}
-	}
 
 	return Submission{
 		AthleteName:      athlete,
@@ -111,7 +115,7 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 		EscapeMeters:     esc.DistanceMeters,
 		EscapePathMeters: esc.PathDistanceMeters,
 		DurationSeconds:  esc.DurationSeconds,
-		PointManhattan:   pointManhattan,
+		PointManhattan:   []float64{esc.PointManhattan.Lng, esc.PointManhattan.Lat},
 		PathBefore:       geo.EncodePolyline(beforePts),
 		PathEscape:       geo.EncodePolyline(escapePts),
 		PathAfter:        geo.EncodePolyline(afterPts),
