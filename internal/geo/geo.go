@@ -5,11 +5,14 @@ import (
 	_ "embed"
 	"encoding/csv"
 	"log"
+	"math"
 	"strconv"
 )
 
 const MetersInMile float64 = 1609.344
 const MinEscapeDistanceMeters float64 = MetersInMile * 0.5
+
+const EscapeWindowSeconds int64 = 86400
 
 type Point struct {
 	Lng  float64
@@ -20,8 +23,10 @@ type Point struct {
 type Escape struct {
 	DistanceMeters     float64
 	DurationSeconds    int64
-	StartIdx           int64
-	EndIdx             int64
+	StartIdx           int64 // index of first GPS point outside geofence
+	EndIdx             int64 // index of last GPS point on or before PointFurthest
+	PointExit          Point // interpolated geofence exit point
+	PointFurthest      Point // farthest point within 24h (trackpoint or 24h interpolated)
 	GeoFenceContactIdx int64
 }
 
@@ -103,6 +108,50 @@ func pointInPolygon(point Point, poly []Point) bool {
 	return inside
 }
 
+func interpolatePoint(a, b Point, t float64) Point {
+	return Point{
+		Lng:  a.Lng + t*(b.Lng-a.Lng),
+		Lat:  a.Lat + t*(b.Lat-a.Lat),
+		Time: a.Time + int64(math.Round(t*float64(b.Time-a.Time))),
+	}
+}
+
+// find where segment a (inside) -> b (outside) last crosses the polygon boundary.
+func geofenceExitPoint(a, b Point, poly []Point) Point {
+	rx, ry := b.Lng-a.Lng, b.Lat-a.Lat
+	bestT := -1.0
+	const eps = 1e-12
+
+	for i, j := 0, 1; i < len(poly); i, j = i+1, (j+1)%len(poly) {
+		c, d := poly[i], poly[j]
+		sx, sy := d.Lng-c.Lng, d.Lat-c.Lat
+		denom := rx*sy - ry*sx
+		if math.Abs(denom) < 1e-15 {
+			continue
+		}
+
+		qpx, qpy := c.Lng-a.Lng, c.Lat-a.Lat
+		t := (qpx*sy - qpy*sx) / denom
+		u := (qpx*ry - qpy*rx) / denom
+
+		if t >= -eps && t <= 1+eps && u >= -eps && u <= 1+eps {
+			if t < 0 {
+				t = 0
+			} else if t > 1 {
+				t = 1
+			}
+			if t > bestT {
+				bestT = t
+			}
+		}
+	}
+
+	if bestT < 0 {
+		return a
+	}
+	return interpolatePoint(a, b, bestT)
+}
+
 func FindBestEscape(points []Point) Escape {
 	if len(points) == 0 {
 		return Escape{}
@@ -111,12 +160,27 @@ func FindBestEscape(points []Point) Escape {
 	// iterate through each point in activity and find the best escape
 	var (
 		escapeStartIdx        int64
+		escapeExitPt          Point
 		escapeInProgress      bool
 		bestEscapeDistance    float64
 		bestEscapeStartIdx    int64
 		bestEscapeEndIdx      int64
+		bestPointExit         Point
+		bestPointFurthest     Point
 		bestEscapeGeoFenceIdx int64
 	)
+
+	scoreCandidate := func(pt Point, endIdx int64) {
+		dist, contactIdx := distanceFromManhattan(pt, GeoFence)
+		if dist > bestEscapeDistance {
+			bestEscapeDistance = dist
+			bestEscapeStartIdx = escapeStartIdx
+			bestEscapeEndIdx = endIdx
+			bestPointExit = escapeExitPt
+			bestPointFurthest = pt
+			bestEscapeGeoFenceIdx = contactIdx
+		}
+	}
 
 	prevInside := pointInPolygon(points[0], GeoFence)
 	for i := int64(1); i < int64(len(points)); i++ {
@@ -127,27 +191,29 @@ func FindBestEscape(points []Point) Escape {
 
 			// detect geofence exit (inside -> outside)
 			if prevInside {
-				// anchor at the last inside point so the clock starts on exit
-				// and the escape leg crosses the shoreline continuously
-				escapeStartIdx = i - 1
+				escapeExitPt = geofenceExitPoint(points[i-1], points[i], GeoFence)
+				escapeStartIdx = i
 				escapeInProgress = true
 			}
 
 			// only compute additional metrics if we have an escape currently in progress
 			if escapeInProgress {
-
-				// compute current escape duration (seconds)
-				elapsed := points[i].Time - points[escapeStartIdx].Time
-				if elapsed >= 0 && elapsed <= 86400 {
-
-					// compare current escape metrics against best known attempt
-					currentEscapeDistance, geoFenceContactIdx := distanceFromManhattan(points[i], GeoFence)
-					if currentEscapeDistance > bestEscapeDistance {
-						bestEscapeDistance = currentEscapeDistance
-						bestEscapeStartIdx = escapeStartIdx
-						bestEscapeEndIdx = i
-						bestEscapeGeoFenceIdx = geoFenceContactIdx
+				cutoffTime := escapeExitPt.Time + EscapeWindowSeconds
+				if points[i].Time >= escapeExitPt.Time && points[i].Time <= cutoffTime {
+					scoreCandidate(points[i], i)
+				} else if points[i].Time > cutoffTime {
+					// if this edge straddles the 24h cutoff, score the exact interpolated 24h point
+					prevPt := points[i-1]
+					if i == escapeStartIdx {
+						prevPt = escapeExitPt
 					}
+					if prevPt.Time < cutoffTime {
+						u := float64(cutoffTime-prevPt.Time) / float64(points[i].Time-prevPt.Time)
+						cutoffPt := interpolatePoint(prevPt, points[i], u)
+						cutoffPt.Time = cutoffTime
+						scoreCandidate(cutoffPt, i-1)
+					}
+					escapeInProgress = false
 				}
 			}
 
@@ -158,24 +224,28 @@ func FindBestEscape(points []Point) Escape {
 		prevInside = currInside
 	}
 
+	var durationSeconds int64
 	if bestEscapeDistance > 0 {
+		durationSeconds = bestPointFurthest.Time - bestPointExit.Time
 		log.Printf("best escape:\n")
-		log.Printf("    start position: (%f, %f)", points[bestEscapeStartIdx].Lat, points[bestEscapeStartIdx].Lng)
-		log.Printf("      end position: (%f, %f)", points[bestEscapeEndIdx].Lat, points[bestEscapeEndIdx].Lng)
+		log.Printf("    start position: (%f, %f)", bestPointExit.Lat, bestPointExit.Lng)
+		log.Printf("      end position: (%f, %f)", bestPointFurthest.Lat, bestPointFurthest.Lng)
 		log.Printf("          distance: %0.2f", bestEscapeDistance)
-		log.Printf("          duration: %0.2f (hours)", float64(points[bestEscapeEndIdx].Time-points[bestEscapeStartIdx].Time)/3600)
+		log.Printf("          duration: %0.2f (hours)", float64(durationSeconds)/3600)
 	}
 
 	// munge into Escape object and return
 	return Escape{
 		DistanceMeters:     bestEscapeDistance,
-		DurationSeconds:    points[bestEscapeEndIdx].Time - points[bestEscapeStartIdx].Time,
+		DurationSeconds:    durationSeconds,
 		StartIdx:           bestEscapeStartIdx,
 		EndIdx:             bestEscapeEndIdx,
+		PointExit:          bestPointExit,
+		PointFurthest:      bestPointFurthest,
 		GeoFenceContactIdx: bestEscapeGeoFenceIdx,
 	}
 }
 
 func KeepEscape(escape Escape) bool {
-	return escape.EndIdx > escape.StartIdx && escape.DistanceMeters >= MinEscapeDistanceMeters
+	return escape.DistanceMeters >= MinEscapeDistanceMeters
 }
