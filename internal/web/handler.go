@@ -17,6 +17,7 @@ import (
 
 // ignore gpx files over 20MB...
 const maxUploadBytes = 20 << 20
+const metersPerMile = 1609.344
 
 type submitResponse struct {
 	Path     string `json:"path,omitempty"`
@@ -30,6 +31,16 @@ func writeJSON(w http.ResponseWriter, status int, payload submitResponse) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func formatDuration(seconds int64) string {
+	h := seconds / 3600
+	m := (seconds % 3600) / 60
+	s := seconds % 60
+	if h > 0 {
+		return fmt.Sprintf("%dh %02dm %02ds", h, m, s)
+	}
+	return fmt.Sprintf("%dm %02ds", m, s)
 }
 
 // parse the uploaded .gpx file, construct a submission JSON,
@@ -93,10 +104,34 @@ func Submit(w http.ResponseWriter, r *http.Request) {
 	hash := hex.EncodeToString(sum[:])[:8]
 	filePath := fmt.Sprintf("submissions/%s/%s.json", sub.Category, hash)
 
-	prTitle := fmt.Sprintf("[%s] %s — %s", sub.Category, sub.AthleteName, sub.Title)
+	escapeMiles := sub.EscapeMeters / metersPerMile
+	pathMiles := sub.EscapePathMeters / metersPerMile
+	var efficiencyPct, avgSpeedMph float64
+	if sub.EscapePathMeters > 0 {
+		efficiencyPct = (sub.EscapeMeters / sub.EscapePathMeters) * 100
+	}
+	if sub.DurationSeconds > 0 {
+		avgSpeedMph = pathMiles / (float64(sub.DurationSeconds) / 3600)
+	}
+
+	prTitle := fmt.Sprintf("[%s] %s — %s (%.2f mi)", sub.Category, sub.AthleteName, sub.Title, escapeMiles)
 	prBody := fmt.Sprintf(
-		"- **Athlete:** %s\n- **Category:** `%s`\n- **Activity:** %s (%s)\n- **Verification Link:** %s\n- **Trackpoints:** %d\n",
-		sub.AthleteName, sub.Category, sub.Title, sub.Date, sub.VerificationURL, len(track.Points),
+		"- **Athlete:** %s\n"+
+			"- **Category:** `%s`\n"+
+			"- **Activity:** %s (%s)\n"+
+			"- **Verification Link:** %s\n"+
+			"- **Escape Distance:** %.2f mi (%.0f m)\n"+
+			"- **Escape Path:** %.2f mi (%.1f%% efficiency)\n"+
+			"- **Escape Duration:** %s (%.1f mph avg)\n"+
+			"- **Trackpoints:** %d\n",
+		sub.AthleteName,
+		sub.Category,
+		sub.Title, sub.Date,
+		sub.VerificationURL,
+		escapeMiles, sub.EscapeMeters,
+		pathMiles, efficiencyPct,
+		formatDuration(sub.DurationSeconds), avgSpeedMph,
+		len(track.Points),
 	)
 
 	prRes, err := gh.CreateSubmissionPR(r.Context(), github.PRRequest{
