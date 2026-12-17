@@ -49,6 +49,8 @@
   let selectedId = null;
   let mapReady = false;
 
+  const emptyFC = () => ({ type: "FeatureCollection", features: [] });
+
   // decode a 1e6-precision Google polyline into GeoJSON [lng, lat] pairs
   function decodePolyline(str) {
     if (!str) return [];
@@ -87,7 +89,7 @@
       .map((e) => ({
         type: "Feature",
         properties: { id: e.id, rank: e.rank },
-        geometry: { type: "LineString", coordinates: decodePolyline(e.path_escape) },
+        geometry: { type: "LineString", coordinates: e._escape },
       }));
 
     map.getSource("escape-paths").setData({ type: "FeatureCollection", features });
@@ -100,10 +102,82 @@
     }
   }
 
+  function syncSelection() {
+    if (!mapReady) return;
+
+    const active = currentEntries.find((e) => e.id === selectedId);
+    if (!active) {
+      map.setPaintProperty("escape-paths-line", "line-opacity", 1);
+      map.getSource("active-path").setData(emptyFC());
+      map.getSource("context-paths").setData(emptyFC());
+      map.getSource("crow-line").setData(emptyFC());
+      return;
+    }
+
+    map.setPaintProperty("escape-paths-line", "line-opacity", 0.16);
+    map.getSource("active-path").setData({
+      type: "Feature",
+      properties: { id: active.id },
+      geometry: { type: "LineString", coordinates: active._escape },
+    });
+
+    const contextFeatures = [];
+    if (active._before.length > 1) {
+      contextFeatures.push({
+        type: "Feature",
+        properties: { role: "before" },
+        geometry: { type: "LineString", coordinates: active._before },
+      });
+    }
+    if (active._after.length > 1) {
+      contextFeatures.push({
+        type: "Feature",
+        properties: { role: "after" },
+        geometry: { type: "LineString", coordinates: active._after },
+      });
+    }
+    map.getSource("context-paths").setData({ type: "FeatureCollection", features: contextFeatures });
+
+    const furthest = active._escape[active._escape.length - 1];
+    if (active.point_manhattan && furthest) {
+      map.getSource("crow-line").setData({
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: [active.point_manhattan, furthest] },
+      });
+    } else {
+      map.getSource("crow-line").setData(emptyFC());
+    }
+  }
+
+  function selectEntry(id) {
+    selectedId = selectedId === id ? null : id;
+    renderList();
+    syncSelection();
+
+    const active = currentEntries.find((e) => e.id === selectedId);
+    if (active && mapReady) {
+      const bounds = new maplibregl.LngLatBounds();
+      active._escape.forEach((pt) => bounds.extend(pt));
+      if (active.point_manhattan) bounds.extend(active.point_manhattan);
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, { padding: { top: 48, right: 48, bottom: 48, left: 380 }, maxZoom: 13.5 });
+      }
+    }
+  }
+
   map.on("load", () => {
-    map.addSource("escape-paths", {
-      type: "geojson",
-      data: { type: "FeatureCollection", features: [] },
+    map.addSource("context-paths", { type: "geojson", data: emptyFC() });
+    map.addSource("escape-paths", { type: "geojson", data: emptyFC() });
+    map.addSource("active-path", { type: "geojson", data: emptyFC() });
+    map.addSource("crow-line", { type: "geojson", data: emptyFC() });
+
+    map.addLayer({
+      id: "context-paths-line",
+      type: "line",
+      source: "context-paths",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#4f5d6e", "line-width": 1.8, "line-opacity": 0.75 },
     });
     map.addLayer({
       id: "escape-paths-line",
@@ -115,8 +189,44 @@
         "line-width": ["case", ["==", ["get", "rank"], 1], 3, 2],
       },
     });
+    map.addLayer({
+      id: "escape-paths-hit",
+      type: "line",
+      source: "escape-paths",
+      paint: { "line-width": 14, "line-opacity": 0 },
+    });
+    map.addLayer({
+      id: "active-path-line",
+      type: "line",
+      source: "active-path",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#e03124", "line-width": 3.5 },
+    });
+    map.addLayer({
+      id: "crow-line-layer",
+      type: "line",
+      source: "crow-line",
+      paint: { "line-color": "#e03124", "line-width": 2, "line-dasharray": [4, 3] },
+    });
+
+    map.on("mouseenter", "escape-paths-hit", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "escape-paths-hit", () => {
+      map.getCanvas().style.cursor = "";
+    });
+    map.on("click", "escape-paths-hit", (ev) => {
+      const feat = ev.features && ev.features[0];
+      if (feat) selectEntry(feat.properties.id);
+    });
+    map.on("click", (ev) => {
+      const hits = map.queryRenderedFeatures(ev.point, { layers: ["escape-paths-hit"] });
+      if (hits.length === 0 && selectedId !== null) selectEntry(null);
+    });
+
     mapReady = true;
     renderPaths();
+    syncSelection();
   });
 
   function formatDuration(sec) {
@@ -174,9 +284,7 @@
     listEl.querySelectorAll("[data-id]").forEach((row) => {
       row.addEventListener("click", (ev) => {
         if (ev.target.tagName === "A") return;
-        const id = row.dataset.id;
-        selectedId = selectedId === id ? null : id;
-        renderList();
+        selectEntry(row.dataset.id);
       });
     });
   }
@@ -192,8 +300,13 @@
       currentCategory = data.category;
       currentPage = data.page;
       totalPages = data.total_pages;
-      currentEntries = data.entries || [];
       selectedId = null;
+      currentEntries = (data.entries || []).map((e) => ({
+        ...e,
+        _escape: decodePolyline(e.path_escape),
+        _before: decodePolyline(e.path_before),
+        _after: decodePolyline(e.path_after),
+      }));
 
       countBike.textContent = data.counts?.bike ?? 0;
       countFoot.textContent = data.counts?.foot ?? 0;
@@ -204,6 +317,7 @@
 
       renderList();
       renderPaths();
+      syncSelection();
     } catch (err) {
       listEl.textContent = `Error: ${err.message}`;
     }
