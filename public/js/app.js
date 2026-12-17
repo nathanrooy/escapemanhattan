@@ -34,6 +34,8 @@
   });
 
   const listEl = document.getElementById("leaderboard-list");
+  const countBike = document.getElementById("count-bike");
+  const countFoot = document.getElementById("count-foot");
   const btnPrev = document.getElementById("btn-prev");
   const btnNext = document.getElementById("btn-next");
   const pageInfo = document.getElementById("page-info");
@@ -63,6 +65,9 @@
       currentCategory = data.category;
       currentPage = data.page;
       totalPages = data.total_pages;
+
+      countBike.textContent = data.counts?.bike ?? 0;
+      countFoot.textContent = data.counts?.foot ?? 0;
 
       btnPrev.disabled = currentPage <= 1;
       btnNext.disabled = currentPage >= totalPages;
