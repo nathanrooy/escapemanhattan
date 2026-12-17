@@ -3,6 +3,8 @@
 
   const LEADERBOARD_BASE =
     "https://raw.githubusercontent.com/nathanrooy/escapemanhattan-submissions/main/leaderboard";
+  const GEOFENCE_URL =
+    "https://raw.githubusercontent.com/nathanrooy/escapemanhattan/main/internal/geo/geofence.csv";
   const METERS_PER_MILE = 1609.344;
 
   // base map
@@ -47,6 +49,7 @@
   let totalPages = 1;
   let currentEntries = [];
   let selectedId = null;
+  let geofenceRing = [];
   let mapReady = false;
 
   const emptyFC = () => ({ type: "FeatureCollection", features: [] });
@@ -166,12 +169,50 @@
     }
   }
 
+  async function loadGeofence() {
+    try {
+      const resp = await fetch(GEOFENCE_URL);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const text = await resp.text();
+      const ring = text
+        .trim()
+        .split(/\r?\n/)
+        .map((line) => line.split(",").map(Number));
+      if (ring.length > 2) {
+        if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) {
+          ring.push(ring[0]);
+        }
+        geofenceRing = ring;
+        map.getSource("geofence").setData({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Polygon", coordinates: [ring] },
+        });
+      }
+    } catch (err) {
+      console.error("Failed to load geofence:", err);
+    }
+  }
+
   map.on("load", () => {
+    map.addSource("geofence", { type: "geojson", data: emptyFC() });
     map.addSource("context-paths", { type: "geojson", data: emptyFC() });
     map.addSource("escape-paths", { type: "geojson", data: emptyFC() });
     map.addSource("active-path", { type: "geojson", data: emptyFC() });
     map.addSource("crow-line", { type: "geojson", data: emptyFC() });
 
+    map.addLayer({
+      id: "geofence-fill",
+      type: "fill",
+      source: "geofence",
+      paint: { "fill-color": "#e03124", "fill-opacity": 0.16 },
+    });
+    map.addLayer({
+      id: "geofence-outline",
+      type: "line",
+      source: "geofence",
+      paint: { "line-color": "#e03124", "line-width": 1.6, "line-opacity": 0.85 },
+    });
     map.addLayer({
       id: "context-paths-line",
       type: "line",
@@ -225,6 +266,7 @@
     });
 
     mapReady = true;
+    loadGeofence();
     renderPaths();
     syncSelection();
   });
