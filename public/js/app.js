@@ -6,6 +6,8 @@
   const GEOFENCE_URL =
     "https://raw.githubusercontent.com/nathanrooy/escapemanhattan/main/internal/geo/geofence.csv";
   const METERS_PER_MILE = 1609.344;
+  const EARTH_RADIUS_M = 6371000;
+  const DTOR = Math.PI / 180;
 
   // base map
   const map = new maplibregl.Map({
@@ -47,12 +49,133 @@
   let currentCategory = "bike";
   let currentPage = 1;
   let totalPages = 1;
+  let currentRecordMeters = 0;
   let currentEntries = [];
   let selectedId = null;
   let geofenceRing = [];
   let mapReady = false;
+  const frontierCache = new Map();
 
   const emptyFC = () => ({ type: "FeatureCollection", features: [] });
+
+  function haversineMeters(lng1, lat1, lng2, lat2) {
+    const dLat = (lat2 - lat1) * DTOR;
+    const dLng = (lng2 - lng1) * DTOR;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * DTOR) * Math.cos(lat2 * DTOR) * Math.sin(dLng / 2) ** 2;
+    return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+  }
+
+  function pointInPolygon(lng, lat, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function destinationPoint(lng, lat, bearing, distMeters) {
+    const phi1 = lat * DTOR;
+    const lam1 = lng * DTOR;
+    const dr = distMeters / EARTH_RADIUS_M;
+    const sinPhi1 = Math.sin(phi1);
+    const cosPhi1 = Math.cos(phi1);
+    const sinDr = Math.sin(dr);
+    const cosDr = Math.cos(dr);
+    const phi2 = Math.asin(sinPhi1 * cosDr + cosPhi1 * sinDr * Math.cos(bearing));
+    const lam2 = lam1 + Math.atan2(Math.sin(bearing) * sinDr * cosPhi1, cosDr - sinPhi1 * Math.sin(phi2));
+    return [lam2 / DTOR, phi2 / DTOR];
+  }
+
+  function distanceToManhattan(lng, lat, poly) {
+    let best = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const d = haversineMeters(lng, lat, poly[i][0], poly[i][1]);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  // compute exact geodesic equidistant contour around Manhattan at radiusMeters
+  function computeFrontierRing(poly, radiusMeters, samples = 180) {
+    const n = poly.length > 1 && poly[0][0] === poly[poly.length - 1][0] && poly[0][1] === poly[poly.length - 1][1]
+      ? poly.length - 1
+      : poly.length;
+    const open = poly.slice(0, n);
+
+    let cx = 0, cy = 0;
+    for (const [x, y] of open) {
+      cx += x;
+      cy += y;
+    }
+    cx /= n;
+    cy /= n;
+
+    let maxR = 0;
+    for (const [x, y] of open) {
+      maxR = Math.max(maxR, haversineMeters(cx, cy, x, y));
+    }
+
+    const out = [];
+    for (let i = 0; i < samples; i++) {
+      const brg = (2 * Math.PI * i) / samples;
+      let lo = 0;
+      for (let r = maxR + 250; r >= 0; r -= 250) {
+        const [px, py] = destinationPoint(cx, cy, brg, r);
+        if (pointInPolygon(px, py, open)) {
+          lo = r;
+          break;
+        }
+      }
+      let hi = maxR + radiusMeters + 5000;
+      let pt = [cx, cy];
+      for (let it = 0; it < 22; it++) {
+        const mid = 0.5 * (lo + hi);
+        pt = destinationPoint(cx, cy, brg, mid);
+        if (pointInPolygon(pt[0], pt[1], open) || distanceToManhattan(pt[0], pt[1], open) < radiusMeters) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      out.push(pt);
+    }
+    out.push(out[0]);
+    return out;
+  }
+
+  function renderFrontier() {
+    if (!mapReady) return;
+    if (geofenceRing.length < 3 || currentRecordMeters <= 0) {
+      map.getSource("frontier-ring").setData(emptyFC());
+      return;
+    }
+
+    let ring = frontierCache.get(currentRecordMeters);
+    if (!ring) {
+      ring = computeFrontierRing(geofenceRing, currentRecordMeters);
+      frontierCache.set(currentRecordMeters, ring);
+    }
+
+    map.getSource("frontier-ring").setData({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: ring },
+    });
+
+    if (!selectedId) {
+      const bounds = new maplibregl.LngLatBounds();
+      ring.forEach((pt) => bounds.extend(pt));
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, { padding: { top: 48, right: 48, bottom: 48, left: 380 }, maxZoom: 13 });
+      }
+    }
+  }
 
   // decode a 1e6-precision Google polyline into GeoJSON [lng, lat] pairs
   function decodePolyline(str) {
@@ -188,6 +311,7 @@
           properties: {},
           geometry: { type: "Polygon", coordinates: [ring] },
         });
+        renderFrontier();
       }
     } catch (err) {
       console.error("Failed to load geofence:", err);
@@ -196,6 +320,7 @@
 
   map.on("load", () => {
     map.addSource("geofence", { type: "geojson", data: emptyFC() });
+    map.addSource("frontier-ring", { type: "geojson", data: emptyFC() });
     map.addSource("context-paths", { type: "geojson", data: emptyFC() });
     map.addSource("escape-paths", { type: "geojson", data: emptyFC() });
     map.addSource("active-path", { type: "geojson", data: emptyFC() });
@@ -212,6 +337,23 @@
       type: "line",
       source: "geofence",
       paint: { "line-color": "#e03124", "line-width": 1.6, "line-opacity": 0.85 },
+    });
+    map.addLayer({
+      id: "frontier-ring-halo",
+      type: "line",
+      source: "frontier-ring",
+      paint: { "line-color": "#e03124", "line-width": 5, "line-opacity": 0.08 },
+    });
+    map.addLayer({
+      id: "frontier-ring-line",
+      type: "line",
+      source: "frontier-ring",
+      paint: {
+        "line-color": "#e03124",
+        "line-width": 2,
+        "line-opacity": 0.85,
+        "line-dasharray": [6, 4],
+      },
     });
     map.addLayer({
       id: "context-paths-line",
@@ -342,6 +484,7 @@
       currentCategory = data.category;
       currentPage = data.page;
       totalPages = data.total_pages;
+      currentRecordMeters = data.record_meters || 0;
       selectedId = null;
       currentEntries = (data.entries || []).map((e) => ({
         ...e,
@@ -359,6 +502,7 @@
 
       renderList();
       renderPaths();
+      renderFrontier();
       syncSelection();
     } catch (err) {
       listEl.textContent = `Error: ${err.message}`;
