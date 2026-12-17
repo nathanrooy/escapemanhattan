@@ -46,6 +46,7 @@
   let currentPage = 1;
   let totalPages = 1;
   let currentEntries = [];
+  let selectedId = null;
   let mapReady = false;
 
   // decode a 1e6-precision Google polyline into GeoJSON [lng, lat] pairs
@@ -118,12 +119,66 @@
     renderPaths();
   });
 
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m ${String(rem).padStart(2, "0")}s`;
+    return `${m}m ${String(rem).padStart(2, "0")}s`;
+  }
+
   function escapeHTML(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function safeURL(raw) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === "http:" || u.protocol === "https:") return u.href;
+    } catch (_) {
+      // ignore invalid URL
+    }
+    return "#";
+  }
+
+  function renderList() {
+    listEl.innerHTML = currentEntries
+      .map((e) => {
+        const miles = e.escape_meters / METERS_PER_MILE;
+        const pathMiles = e.escape_path_meters / METERS_PER_MILE;
+        const eff = e.escape_path_meters > 0 ? (e.escape_meters / e.escape_path_meters) * 100 : 0;
+        const details =
+          e.id === selectedId
+            ? `<div style="padding: 4px 0 6px 14px; font-size: 0.9em;">
+                 <div>${escapeHTML(e.title)} (${escapeHTML(e.date)})</div>
+                 <div>Path: ${pathMiles.toFixed(2)} mi (${eff.toFixed(1)}% eff)</div>
+                 <div>Time: ${formatDuration(e.duration_seconds)}</div>
+                 <div><a href="${escapeHTML(safeURL(e.verification_url))}" target="_blank" rel="noopener noreferrer">View Activity</a></div>
+               </div>`
+            : "";
+
+        return `
+          <div data-id="${escapeHTML(e.id)}" style="cursor: pointer; padding: 4px 0;">
+            <div>#${e.rank} ${escapeHTML(e.athlete_name)} — ${miles.toFixed(2)} mi</div>
+            ${details}
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-id]").forEach((row) => {
+      row.addEventListener("click", (ev) => {
+        if (ev.target.tagName === "A") return;
+        const id = row.dataset.id;
+        selectedId = selectedId === id ? null : id;
+        renderList();
+      });
+    });
   }
 
   // load leaderboard data from git
@@ -138,6 +193,7 @@
       currentPage = data.page;
       totalPages = data.total_pages;
       currentEntries = data.entries || [];
+      selectedId = null;
 
       countBike.textContent = data.counts?.bike ?? 0;
       countFoot.textContent = data.counts?.foot ?? 0;
@@ -146,13 +202,7 @@
       btnNext.disabled = currentPage >= totalPages;
       pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
 
-      listEl.innerHTML = currentEntries
-        .map((e) => {
-          const miles = (e.escape_meters / METERS_PER_MILE).toFixed(2);
-          return `<div>#${e.rank} ${escapeHTML(e.athlete_name)} — ${miles} mi</div>`;
-        })
-        .join("");
-
+      renderList();
       renderPaths();
     } catch (err) {
       listEl.textContent = `Error: ${err.message}`;
