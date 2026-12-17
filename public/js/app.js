@@ -34,8 +34,15 @@
   });
 
   const listEl = document.getElementById("leaderboard-list");
+  const btnPrev = document.getElementById("btn-prev");
+  const btnNext = document.getElementById("btn-next");
+  const pageInfo = document.getElementById("page-info");
   const form = document.getElementById("upload-form");
   const resultEl = document.getElementById("result");
+
+  let currentCategory = "bike";
+  let currentPage = 1;
+  let totalPages = 1;
 
   function escapeHTML(str) {
     return String(str || "")
@@ -46,12 +53,20 @@
   }
 
   // load leaderboard data from git
-  async function loadLeaderboard(category) {
+  async function loadLeaderboard(category, page = 1) {
     listEl.textContent = "Loading...";
     try {
-      const resp = await fetch(`${LEADERBOARD_BASE}/${category}/page-1.json`);
+      const resp = await fetch(`${LEADERBOARD_BASE}/${category}/page-${page}.json`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
+
+      currentCategory = data.category;
+      currentPage = data.page;
+      totalPages = data.total_pages;
+
+      btnPrev.disabled = currentPage <= 1;
+      btnNext.disabled = currentPage >= totalPages;
+      pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
 
       listEl.innerHTML = data.entries
         .map((e) => {
@@ -65,7 +80,14 @@
   }
 
   document.querySelectorAll("[data-category]").forEach((btn) => {
-    btn.addEventListener("click", () => loadLeaderboard(btn.dataset.category));
+    btn.addEventListener("click", () => loadLeaderboard(btn.dataset.category, 1));
+  });
+
+  btnPrev.addEventListener("click", () => {
+    if (currentPage > 1) loadLeaderboard(currentCategory, currentPage - 1);
+  });
+  btnNext.addEventListener("click", () => {
+    if (currentPage < totalPages) loadLeaderboard(currentCategory, currentPage + 1);
   });
 
   form.addEventListener("submit", async (ev) => {
