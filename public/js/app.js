@@ -6,7 +6,7 @@
   const METERS_PER_MILE = 1609.344;
 
   // base map
-  new maplibregl.Map({
+  const map = new maplibregl.Map({
     container: "map",
     center: [-73.966, 40.783],
     zoom: 10,
@@ -45,6 +45,78 @@
   let currentCategory = "bike";
   let currentPage = 1;
   let totalPages = 1;
+  let currentEntries = [];
+  let mapReady = false;
+
+  // decode a 1e6-precision Google polyline into GeoJSON [lng, lat] pairs
+  function decodePolyline(str) {
+    if (!str) return [];
+    const coords = [];
+    let idx = 0, lat = 0, lng = 0;
+
+    while (idx < str.length) {
+      let shift = 0, result = 0, b;
+      do {
+        b = str.charCodeAt(idx++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      lat += result & 1 ? ~(result >> 1) : result >> 1;
+
+      shift = 0;
+      result = 0;
+      do {
+        b = str.charCodeAt(idx++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+      coords.push([lng / 1e6, lat / 1e6]);
+    }
+    return coords;
+  }
+
+  function renderPaths() {
+    if (!mapReady) return;
+
+    // draw lower ranks first so #1 paints on top
+    const features = [...currentEntries]
+      .sort((a, b) => b.rank - a.rank)
+      .map((e) => ({
+        type: "Feature",
+        properties: { id: e.id, rank: e.rank },
+        geometry: { type: "LineString", coordinates: decodePolyline(e.path_escape) },
+      }));
+
+    map.getSource("escape-paths").setData({ type: "FeatureCollection", features });
+
+    // fit map to displayed escape routes
+    const bounds = new maplibregl.LngLatBounds();
+    features.forEach((f) => f.geometry.coordinates.forEach((pt) => bounds.extend(pt)));
+    if (!bounds.isEmpty()) {
+      map.fitBounds(bounds, { padding: { top: 48, right: 48, bottom: 48, left: 380 }, maxZoom: 13 });
+    }
+  }
+
+  map.on("load", () => {
+    map.addSource("escape-paths", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+    map.addLayer({
+      id: "escape-paths-line",
+      type: "line",
+      source: "escape-paths",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["case", ["==", ["get", "rank"], 1], "#e03124", "#2c333b"],
+        "line-width": ["case", ["==", ["get", "rank"], 1], 3, 2],
+      },
+    });
+    mapReady = true;
+    renderPaths();
+  });
 
   function escapeHTML(str) {
     return String(str || "")
@@ -65,6 +137,7 @@
       currentCategory = data.category;
       currentPage = data.page;
       totalPages = data.total_pages;
+      currentEntries = data.entries || [];
 
       countBike.textContent = data.counts?.bike ?? 0;
       countFoot.textContent = data.counts?.foot ?? 0;
@@ -73,12 +146,14 @@
       btnNext.disabled = currentPage >= totalPages;
       pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
 
-      listEl.innerHTML = data.entries
+      listEl.innerHTML = currentEntries
         .map((e) => {
           const miles = (e.escape_meters / METERS_PER_MILE).toFixed(2);
           return `<div>#${e.rank} ${escapeHTML(e.athlete_name)} — ${miles} mi</div>`;
         })
         .join("");
+
+      renderPaths();
     } catch (err) {
       listEl.textContent = `Error: ${err.message}`;
     }
