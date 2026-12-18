@@ -58,6 +58,10 @@ html, body {
 }
 
 .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 15px 16px 13px;
   border-bottom: 1px solid var(--border);
 }
@@ -321,3 +325,17 @@ html, body {
 .status-banner a { color: inherit; font-weight: 600; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+
+.rules-body { padding: 16px 20px 22px; }
+.rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+.rules-list strong { color: var(--ink); }
+.rules-list ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }

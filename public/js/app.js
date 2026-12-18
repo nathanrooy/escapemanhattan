@@ -45,6 +45,8 @@
   const pageInfo = document.getElementById("page-info");
   const btnSubmitOpen = document.getElementById("btn-submit-open");
   const modalSubmit = document.getElementById("modal-submit");
+  const btnRules = document.getElementById("btn-rules");
+  const modalRules = document.getElementById("modal-rules");
   const form = document.getElementById("upload-form");
   const btnSubmitSend = document.getElementById("btn-submit-send");
   const statusEl = document.getElementById("submit-status");
@@ -562,6 +564,7 @@
     if (radio) radio.checked = true;
     openModal(modalSubmit);
   });
+  btnRules.addEventListener("click", () => openModal(modalRules));
 
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
     btn.addEventListener("click", () => closeModal(document.getElementById(btn.dataset.closeModal)));
