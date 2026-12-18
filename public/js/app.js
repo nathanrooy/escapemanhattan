@@ -446,19 +446,46 @@
         const miles = e.escape_meters / METERS_PER_MILE;
         const pathMiles = e.escape_path_meters / METERS_PER_MILE;
         const eff = e.escape_path_meters > 0 ? (e.escape_meters / e.escape_path_meters) * 100 : 0;
-        const details =
-          e.id === selectedId
-            ? `<div style="padding: 4px 0 6px 14px; font-size: 0.9em;">
-                 <div>${escapeHTML(e.title)} (${escapeHTML(e.date)})</div>
-                 <div>Path: ${pathMiles.toFixed(2)} mi (${eff.toFixed(1)}% eff)</div>
-                 <div>Time: ${formatDuration(e.duration_seconds)}</div>
-                 <div><a href="${escapeHTML(safeURL(e.verification_url))}" target="_blank" rel="noopener noreferrer">View Activity</a></div>
-               </div>`
-            : "";
+        const isSelected = e.id === selectedId;
+        const rankStr = String(e.rank).padStart(2, "0");
+
+        const details = isSelected
+          ? `<div class="lb-details">
+               <div class="detail-grid">
+                 <div class="detail-cell">
+                   <span class="detail-k">Escape Distance</span>
+                   <span class="detail-v mono">${miles.toFixed(2)} mi</span>
+                 </div>
+                 <div class="detail-cell">
+                   <span class="detail-k">Escape Path</span>
+                   <span class="detail-v mono">${pathMiles.toFixed(2)} mi</span>
+                 </div>
+                 <div class="detail-cell">
+                   <span class="detail-k">Efficiency</span>
+                   <span class="detail-v mono">${eff.toFixed(1)}%</span>
+                 </div>
+                 <div class="detail-cell">
+                   <span class="detail-k">Elapsed Time</span>
+                   <span class="detail-v mono">${formatDuration(e.duration_seconds)}</span>
+                 </div>
+               </div>
+               <a class="verify-link" href="${escapeHTML(safeURL(e.verification_url))}" target="_blank" rel="noopener noreferrer">View Activity ↗</a>
+             </div>`
+          : "";
 
         return `
-          <div data-id="${escapeHTML(e.id)}" style="cursor: pointer; padding: 4px 0;">
-            <div>#${e.rank} ${escapeHTML(e.athlete_name)} — ${miles.toFixed(2)} mi</div>
+          <div class="lb-item${isSelected ? " selected" : ""}" data-id="${escapeHTML(e.id)}" data-rank="${e.rank}">
+            <div class="lb-row">
+              <div class="lb-rank">${rankStr}</div>
+              <div class="lb-main">
+                <div class="lb-athlete">${escapeHTML(e.athlete_name)}</div>
+                <div class="lb-meta">${escapeHTML(e.title)} · ${escapeHTML(e.date)}</div>
+              </div>
+              <div class="lb-metrics">
+                <div class="lb-dist mono">${miles.toFixed(2)} mi</div>
+                <div class="lb-eff mono">${eff.toFixed(1)}% eff</div>
+              </div>
+            </div>
             ${details}
           </div>
         `;
@@ -495,6 +522,9 @@
 
       countBike.textContent = data.counts?.bike ?? 0;
       countFoot.textContent = data.counts?.foot ?? 0;
+      document.querySelectorAll("[data-category]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.category === currentCategory);
+      });
 
       btnPrev.disabled = currentPage <= 1;
       btnNext.disabled = currentPage >= totalPages;
