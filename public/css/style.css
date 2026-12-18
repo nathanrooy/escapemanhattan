@@ -211,39 +211,113 @@ html, body {
 
 .page-btn:disabled { opacity: 0.4; cursor: default; }
 
-.upload-box {
+.panel-footer {
   padding: 10px 16px 12px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
-}
-
-.upload-box summary { cursor: pointer; font-weight: 600; color: var(--ink-secondary); }
-
-.upload-form {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
+  justify-content: flex-end;
 }
 
-.upload-form input,
-.upload-form select {
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font: 400 12px var(--font-sans);
-  background: #fff;
-}
-
-.upload-form button {
-  border: none;
+.primary-btn, .secondary-btn {
   border-radius: 7px;
-  background: var(--ink);
-  color: #fbfaf7;
   font: 600 12px var(--font-sans);
-  padding: 8px;
+  padding: 8px 14px;
   cursor: pointer;
 }
 
-.upload-form button:hover { background: var(--accent); }
-#result { margin: 8px 0 0; font: 400 11px var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+.primary-btn { border: none; background: var(--ink); color: #fbfaf7; }
+.primary-btn:hover { background: var(--accent); }
+.primary-btn:disabled { opacity: 0.5; cursor: default; }
+
+.secondary-btn { border: 1px solid rgba(38, 35, 31, 0.22); background: transparent; color: var(--ink-secondary); }
+.secondary-btn:hover { background: var(--surface-hover); color: var(--ink); }
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink-secondary);
+  font: 600 12px var(--font-mono);
+  cursor: pointer;
+}
+
+.icon-btn:hover { background: #fff; color: var(--ink); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 21, 18, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: #fbfaf7;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(24, 21, 18, 0.16);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+
+.modal-header h2 { margin: 0; font-size: 16px; }
+.modal-sub { margin: 4px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+.modal-form { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-group { display: flex; flex-direction: column; gap: 5px; }
+.field-label { font-size: 11.5px; font-weight: 600; }
+.optional { font-weight: 400; color: var(--ink-muted); }
+
+.modal-form input[type="text"],
+.modal-form input[type="url"],
+.modal-form input[type="file"] {
+  font: 400 13px var(--font-sans);
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid rgba(38, 35, 31, 0.22);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.modal-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.radio-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.radio-pill { position: relative; cursor: pointer; }
+.radio-pill input { position: absolute; opacity: 0; }
+.radio-pill span {
+  display: block;
+  text-align: center;
+  padding: 8px;
+  font: 600 12.5px var(--font-sans);
+  color: var(--ink-secondary);
+  background: #fff;
+  border: 1px solid rgba(38, 35, 31, 0.22);
+  border-radius: 7px;
+}
+
+.radio-pill input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.status-banner { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.4; }
+.status-banner.ok { background: rgba(22, 130, 74, 0.1); color: #115e35; }
+.status-banner.err { background: var(--accent-soft); color: #9c1b12; }
+.status-banner a { color: inherit; font-weight: 600; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }

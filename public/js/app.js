@@ -43,8 +43,11 @@
   const btnPrev = document.getElementById("btn-prev");
   const btnNext = document.getElementById("btn-next");
   const pageInfo = document.getElementById("page-info");
+  const btnSubmitOpen = document.getElementById("btn-submit-open");
+  const modalSubmit = document.getElementById("modal-submit");
   const form = document.getElementById("upload-form");
-  const resultEl = document.getElementById("result");
+  const btnSubmitSend = document.getElementById("btn-submit-send");
+  const statusEl = document.getElementById("submit-status");
 
   let currentCategory = "bike";
   let currentPage = 1;
@@ -550,19 +553,50 @@
     if (currentPage < totalPages) loadLeaderboard(currentCategory, currentPage + 1);
   });
 
+  function openModal(el) { el.hidden = false; }
+  function closeModal(el) { el.hidden = true; }
+
+  btnSubmitOpen.addEventListener("click", () => {
+    statusEl.hidden = true;
+    const radio = form.querySelector(`input[name="category"][value="${currentCategory}"]`);
+    if (radio) radio.checked = true;
+    openModal(modalSubmit);
+  });
+
+  document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => closeModal(document.getElementById(btn.dataset.closeModal)));
+  });
+  document.querySelectorAll(".modal-backdrop").forEach((bg) => {
+    bg.addEventListener("click", (ev) => {
+      if (ev.target === bg) closeModal(bg);
+    });
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") document.querySelectorAll(".modal-backdrop:not([hidden])").forEach(closeModal);
+  });
+
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    resultEl.textContent = "Uploading...";
+    statusEl.hidden = true;
+    btnSubmitSend.disabled = true;
+    btnSubmitSend.textContent = "Submitting...";
 
     try {
-      const resp = await fetch("/api/submit", {
-        method: "POST",
-        body: new FormData(form),
-      });
+      const resp = await fetch("/api/submit", { method: "POST", body: new FormData(form) });
       const data = await resp.json();
-      resultEl.textContent = JSON.stringify(data, null, 2);
+      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+
+      statusEl.className = "status-banner ok";
+      statusEl.innerHTML = `Submitted for review — <a href="${escapeHTML(safeURL(data.pr_url))}" target="_blank" rel="noopener noreferrer">PR #${escapeHTML(data.pr_number)} ↗</a>`;
+      statusEl.hidden = false;
+      form.reset();
     } catch (err) {
-      resultEl.textContent = `Error: ${err.message}`;
+      statusEl.className = "status-banner err";
+      statusEl.textContent = err.message;
+      statusEl.hidden = false;
+    } finally {
+      btnSubmitSend.disabled = false;
+      btnSubmitSend.textContent = "Submit for Review";
     }
   });
 
