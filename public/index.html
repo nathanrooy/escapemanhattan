@@ -6,31 +6,42 @@
   <title>Escape Manhattan</title>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
 </head>
-<body style="margin: 0;">
-  <div id="map" style="position: fixed; inset: 0; width: 100vw; height: 100vh;"></div>
+<body>
+  <div id="map"></div>
 
-  <aside id="overlay-panel" style="position: fixed; top: 16px; left: 16px; z-index: 10; background: #fff; padding: 12px; width: 320px;">
-    <strong>Escape Manhattan</strong>
-
-    <div style="margin: 8px 0;">
-      <button type="button" data-category="bike">Bike (<span id="count-bike">0</span>)</button>
-      <button type="button" data-category="foot">Foot (<span id="count-foot">0</span>)</button>
+  <aside id="overlay-panel" class="panel">
+    <div class="panel-header">
+      <h1>ESCAPE MANHATTAN</h1>
+      <p class="brand-sub">How far can you get in <span class="accent-24 mono">24</span> hours?</p>
     </div>
 
-    <div id="leaderboard-list">Loading...</div>
-
-    <div id="pagination" style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
-      <button id="btn-prev" type="button">Prev</button>
-      <span id="page-info"></span>
-      <button id="btn-next" type="button">Next</button>
+    <div class="segmented">
+      <button class="seg-btn" type="button" data-category="bike">
+        <span>Bike</span>
+        <span id="count-bike" class="seg-count mono">0</span>
+      </button>
+      <button class="seg-btn" type="button" data-category="foot">
+        <span>Foot</span>
+        <span id="count-foot" class="seg-count mono">0</span>
+      </button>
     </div>
 
-    <hr />
+    <div id="leaderboard-list" class="leaderboard-list">Loading...</div>
 
-    <details>
+    <div id="pagination" class="pagination">
+      <button id="btn-prev" class="page-btn" type="button">Prev</button>
+      <span id="page-info" class="mono"></span>
+      <button id="btn-next" class="page-btn" type="button">Next</button>
+    </div>
+
+    <details class="upload-box">
       <summary>Submit GPX</summary>
-      <form id="upload-form" style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+      <form id="upload-form" class="upload-form">
         <select name="category">
           <option value="bike">bike</option>
           <option value="foot">foot</option>
