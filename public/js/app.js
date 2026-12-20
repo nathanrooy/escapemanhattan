@@ -38,6 +38,11 @@
     },
   });
 
+  const panelEl = document.getElementById("overlay-panel");
+  const panelBody = document.getElementById("panel-body");
+  const btnCollapse = document.getElementById("btn-collapse");
+  const collapsedSummary = document.getElementById("collapsed-summary");
+  const collapsedRecord = document.getElementById("collapsed-record");
   const listEl = document.getElementById("leaderboard-list");
   const countBike = document.getElementById("count-bike");
   const countFoot = document.getElementById("count-foot");
@@ -50,6 +55,10 @@
   const btnRules = document.getElementById("btn-rules");
   const modalRules = document.getElementById("modal-rules");
   const form = document.getElementById("upload-form");
+  const gpxInput = document.getElementById("gpx-input");
+  const dropzone = document.getElementById("dropzone");
+  const dropzoneLabel = document.getElementById("dropzone-label");
+  const dropzoneMeta = document.getElementById("dropzone-meta");
   const btnSubmitSend = document.getElementById("btn-submit-send");
   const statusEl = document.getElementById("submit-status");
 
@@ -637,6 +646,9 @@
       recordDistEl.textContent = currentRecordMeters > 0
         ? `${(currentRecordMeters / METERS_PER_MILE).toFixed(2)} mi`
         : "—";
+      collapsedRecord.textContent = currentRecordMeters > 0
+        ? `${currentCategory.toUpperCase()} #1 · ${(currentRecordMeters / METERS_PER_MILE).toFixed(2)} mi`
+        : currentCategory.toUpperCase();
       document.querySelectorAll("[data-category]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.category === currentCategory);
       });
@@ -653,6 +665,14 @@
       listEl.textContent = `Error: ${err.message}`;
     }
   }
+
+  btnCollapse.addEventListener("click", () => {
+    const collapsed = panelEl.classList.toggle("collapsed");
+    panelBody.hidden = collapsed;
+    collapsedSummary.hidden = !collapsed;
+    btnCollapse.setAttribute("aria-expanded", String(!collapsed));
+    btnCollapse.title = collapsed ? "Expand leaderboard" : "Collapse leaderboard";
+  });
 
   document.querySelectorAll("[data-category]").forEach((btn) => {
     btn.addEventListener("click", () => loadLeaderboard(btn.dataset.category, 1));
@@ -688,6 +708,37 @@
     if (ev.key === "Escape") document.querySelectorAll(".modal-backdrop:not([hidden])").forEach(closeModal);
   });
 
+  function updateDropzone(file) {
+    if (!file) {
+      dropzoneLabel.innerHTML = "Drop a <code>.gpx</code> file here or click to browse";
+      dropzoneMeta.textContent = "Single activity file · Must contain timestamps & touch Manhattan";
+      return;
+    }
+    const sizeText = file.size > 1024 * 1024
+      ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+      : `${(file.size / 1024).toFixed(1)} KB`;
+    dropzoneLabel.textContent = file.name;
+    dropzoneMeta.textContent = `${sizeText} · Ready to upload`;
+  }
+
+  gpxInput.addEventListener("change", () => updateDropzone(gpxInput.files?.[0]));
+  dropzone.addEventListener("dragover", (ev) => {
+    ev.preventDefault();
+    dropzone.classList.add("dragover");
+  });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    dropzone.classList.remove("dragover");
+    const file = ev.dataTransfer?.files?.[0];
+    if (file) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      gpxInput.files = dt.files;
+      updateDropzone(file);
+    }
+  });
+
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     statusEl.hidden = true;
@@ -703,6 +754,7 @@
       statusEl.innerHTML = `Submitted for review — <a href="${escapeHTML(safeURL(data.pr_url))}" target="_blank" rel="noopener noreferrer">PR #${escapeHTML(data.pr_number)} ↗</a>`;
       statusEl.hidden = false;
       form.reset();
+      updateDropzone(null);
     } catch (err) {
       statusEl.className = "status-banner err";
       statusEl.textContent = err.message;
