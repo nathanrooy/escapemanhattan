@@ -16,6 +16,7 @@
     zoom: 10,
     style: {
       version: 8,
+      glyphs: `${window.location.origin}/fonts/{fontstack}/{range}.pbf`,
       sources: {
         "esri-light-gray-base": {
           type: "raster",
@@ -154,10 +155,64 @@
     return out;
   }
 
+  // split frontier ring into left-to-right upper (W->N->E) and lower (W->S->E) arcs
+  // with clearance around #1's peak so curved text always sits cleanly outside the ring
+  function buildFrontierLabelArcs(ring, peakPoint) {
+    const n = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]
+      ? ring.length - 1
+      : ring.length;
+    if (n < 40) return { upper: [ring], lower: [] };
+
+    let peakIdx = -1;
+    if (peakPoint) {
+      let bestDist = Infinity;
+      for (let i = 0; i < n; i++) {
+        const d = haversineMeters(ring[i][0], ring[i][1], peakPoint[0], peakPoint[1]);
+        if (d < bestDist) {
+          bestDist = d;
+          peakIdx = i;
+        }
+      }
+    }
+
+    const gap = Math.max(6, Math.round(n * 0.05));
+    const minArc = Math.max(5, Math.round(n * 0.03));
+    const nearPeak = (idx) => peakIdx >= 0 && Math.min(Math.abs(idx - peakIdx), n - Math.abs(idx - peakIdx)) <= gap;
+
+    const splitByClearance = (indices) => {
+      const arcs = [];
+      let cur = [];
+      for (const idx of indices) {
+        if (nearPeak(idx)) {
+          if (cur.length >= minArc) arcs.push(cur);
+          cur = [];
+        } else {
+          cur.push(ring[idx]);
+        }
+      }
+      if (cur.length >= minArc) arcs.push(cur);
+      return arcs;
+    };
+
+    const q = Math.round(n / 4);
+    const pad = Math.max(2, Math.round(n * 0.015));
+
+    const upperIdx = [];
+    for (let i = 3 * q + pad; i < n; i++) upperIdx.push(i);
+    for (let i = 0; i <= q - pad; i++) upperIdx.push(i);
+
+    const lowerIdx = [];
+    for (let i = 3 * q - pad; i >= q + pad; i--) lowerIdx.push(i);
+
+    return { upper: splitByClearance(upperIdx), lower: splitByClearance(lowerIdx) };
+  }
+
   function renderFrontier() {
     if (!mapReady) return;
     if (geofenceRing.length < 3 || currentRecordMeters <= 0) {
       map.getSource("frontier-ring").setData(emptyFC());
+      map.getSource("frontier-label-upper").setData(emptyFC());
+      map.getSource("frontier-label-lower").setData(emptyFC());
       return;
     }
 
@@ -172,6 +227,21 @@
       properties: {},
       geometry: { type: "LineString", coordinates: ring },
     });
+
+    const leader = currentEntries.find((e) => e.rank === 1);
+    const leaderPeak = leader && leader._escape.length ? leader._escape[leader._escape.length - 1] : null;
+    const { upper, lower } = buildFrontierLabelArcs(ring, leaderPeak);
+    const label = `RECORD FRONTIER · ${(currentRecordMeters / METERS_PER_MILE).toFixed(2)} MI`;
+    const toFC = (arcs) => ({
+      type: "FeatureCollection",
+      features: arcs.map((coords) => ({
+        type: "Feature",
+        properties: { label },
+        geometry: { type: "LineString", coordinates: coords },
+      })),
+    });
+    map.getSource("frontier-label-upper").setData(toFC(upper));
+    map.getSource("frontier-label-lower").setData(toFC(lower));
 
     if (!selectedId) {
       const bounds = new maplibregl.LngLatBounds();
@@ -326,6 +396,8 @@
   map.on("load", () => {
     map.addSource("geofence", { type: "geojson", data: emptyFC() });
     map.addSource("frontier-ring", { type: "geojson", data: emptyFC() });
+    map.addSource("frontier-label-upper", { type: "geojson", data: emptyFC() });
+    map.addSource("frontier-label-lower", { type: "geojson", data: emptyFC() });
     map.addSource("context-paths", { type: "geojson", data: emptyFC() });
     map.addSource("escape-paths", { type: "geojson", data: emptyFC() });
     map.addSource("active-path", { type: "geojson", data: emptyFC() });
@@ -359,6 +431,40 @@
         "line-opacity": 0.85,
         "line-dasharray": [6, 4],
       },
+    });
+    const labelLayout = {
+      "symbol-placement": "line",
+      "symbol-spacing": 440,
+      "text-field": ["get", "label"],
+      "text-font": ["noto-sans-bold"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 6, 9, 10, 10.5, 13, 11.5],
+      "text-letter-spacing": 0.16,
+      "text-keep-upright": true,
+      "text-rotation-alignment": "map",
+      "text-pitch-alignment": "map",
+      "text-max-angle": 30,
+      "text-padding": 10,
+    };
+    const labelPaint = {
+      "text-color": "#e03124",
+      "text-opacity": 0.9,
+      "text-halo-color": "rgba(244, 243, 240, 0.85)",
+      "text-halo-width": 1.6,
+      "text-halo-blur": 0.5,
+    };
+    map.addLayer({
+      id: "frontier-label-upper-layer",
+      type: "symbol",
+      source: "frontier-label-upper",
+      layout: { ...labelLayout, "text-offset": [0, -1.25] },
+      paint: labelPaint,
+    });
+    map.addLayer({
+      id: "frontier-label-lower-layer",
+      type: "symbol",
+      source: "frontier-label-lower",
+      layout: { ...labelLayout, "text-offset": [0, 1.25] },
+      paint: labelPaint,
     });
     map.addLayer({
       id: "context-paths-line",
