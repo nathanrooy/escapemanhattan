@@ -41,6 +41,7 @@
   const listEl = document.getElementById("leaderboard-list");
   const countBike = document.getElementById("count-bike");
   const countFoot = document.getElementById("count-foot");
+  const recordDistEl = document.getElementById("record-distance");
   const btnPrev = document.getElementById("btn-prev");
   const btnNext = document.getElementById("btn-next");
   const pageInfo = document.getElementById("page-info");
@@ -633,6 +634,9 @@
 
       countBike.textContent = data.counts?.bike ?? 0;
       countFoot.textContent = data.counts?.foot ?? 0;
+      recordDistEl.textContent = currentRecordMeters > 0
+        ? `${(currentRecordMeters / METERS_PER_MILE).toFixed(2)} mi`
+        : "—";
       document.querySelectorAll("[data-category]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.category === currentCategory);
       });
