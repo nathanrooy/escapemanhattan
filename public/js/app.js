@@ -510,20 +510,44 @@
     updateLabelCollisions();
   }
 
+  function parseHash() {
+    const parts = window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+    const category = parts[0] === "foot" ? "foot" : "bike";
+    let id = null;
+    if (parts[1]) {
+      try { id = decodeURIComponent(parts[1]); } catch (_) { id = parts[1]; }
+    }
+    return { category, id };
+  }
+
+  function updateHash() {
+    const next = selectedId
+      ? `#${currentCategory}/${encodeURIComponent(selectedId)}`
+      : currentCategory === "bike" ? "" : `#${currentCategory}`;
+    if (window.location.hash !== next) {
+      const url = next || `${window.location.pathname}${window.location.search}`;
+      history.replaceState(null, "", url);
+    }
+  }
+
+  function fitSelected() {
+    if (!mapReady || !selectedId) return;
+    const active = currentEntries.find((e) => e.id === selectedId);
+    if (!active) return;
+    const bounds = new maplibregl.LngLatBounds();
+    active._escape.forEach((pt) => bounds.extend(pt));
+    if (active.point_manhattan) bounds.extend(active.point_manhattan);
+    if (!bounds.isEmpty()) {
+      map.fitBounds(bounds, { padding: getFitPadding(), duration: 300, maxZoom: 13.5 });
+    }
+  }
+
   function selectEntry(id) {
     selectedId = selectedId === id ? null : id;
+    updateHash();
     renderList();
     syncSelection();
-
-    const active = currentEntries.find((e) => e.id === selectedId);
-    if (active && mapReady) {
-      const bounds = new maplibregl.LngLatBounds();
-      active._escape.forEach((pt) => bounds.extend(pt));
-      if (active.point_manhattan) bounds.extend(active.point_manhattan);
-      if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, { padding: getFitPadding(), duration: 300, maxZoom: 13.5 });
-      }
-    }
+    fitSelected();
   }
 
   async function loadGeofence() {
@@ -729,6 +753,7 @@
     renderPaths();
     renderEndpointMarkers();
     syncSelection();
+    fitSelected();
   });
 
   function formatDuration(sec) {
@@ -829,18 +854,30 @@
   }
 
   // load leaderboard data from git
-  async function loadLeaderboard(category, page = 1) {
+  async function loadLeaderboard(category, page = 1, targetId = null) {
     listEl.textContent = "Loading...";
     try {
       const resp = await fetch(`${LEADERBOARD_BASE}/${category}/page-${page}.json`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
+      let data = await resp.json();
+
+      if (targetId && !(data.entries || []).some((e) => e.id === targetId)) {
+        for (let p = 1; p <= data.total_pages; p++) {
+          if (p === page) continue;
+          const r = await fetch(`${LEADERBOARD_BASE}/${category}/page-${p}.json`);
+          if (!r.ok) continue;
+          const candidate = await r.json();
+          if ((candidate.entries || []).some((e) => e.id === targetId)) {
+            data = candidate;
+            break;
+          }
+        }
+      }
 
       currentCategory = data.category;
       currentPage = data.page;
       totalPages = data.total_pages;
       currentRecordMeters = data.record_meters || 0;
-      selectedId = null;
       hoveredId = null;
       currentEntries = (data.entries || []).map((e) => ({
         ...e,
@@ -848,6 +885,7 @@
         _before: decodePolyline(e.path_before),
         _after: decodePolyline(e.path_after),
       }));
+      selectedId = targetId && currentEntries.some((e) => e.id === targetId) ? targetId : null;
 
       countBike.textContent = data.counts?.bike ?? 0;
       countFoot.textContent = data.counts?.foot ?? 0;
@@ -865,11 +903,17 @@
       btnNext.disabled = currentPage >= totalPages;
       pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
 
+      updateHash();
       renderList();
       renderPaths();
       renderEndpointMarkers();
       renderFrontier();
       syncSelection();
+      if (selectedId) {
+        fitSelected();
+        const row = listEl.querySelector(`[data-id="${CSS.escape(selectedId)}"]`);
+        if (row) row.scrollIntoView({ block: "nearest" });
+      }
     } catch (err) {
       listEl.textContent = `Error: ${err.message}`;
     }
@@ -890,6 +934,7 @@
   btnResetView.addEventListener("click", () => {
     selectedId = null;
     hoveredId = null;
+    updateHash();
     renderList();
     syncSelection();
     fitToOverview();
@@ -1015,5 +1060,21 @@
     }
   });
 
-  loadLeaderboard("bike");
+  window.addEventListener("hashchange", () => {
+    const { category, id } = parseHash();
+    if (category === currentCategory && (!id || currentEntries.some((e) => e.id === id))) {
+      if (selectedId !== id) {
+        selectedId = id;
+        renderList();
+        syncSelection();
+        if (selectedId) fitSelected();
+        else fitToOverview();
+      }
+    } else {
+      loadLeaderboard(category, 1, id);
+    }
+  });
+
+  const initial = parseHash();
+  loadLeaderboard(initial.category, 1, initial.id);
 })();
