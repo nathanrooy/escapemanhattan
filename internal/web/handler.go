@@ -1,10 +1,14 @@
 package web
 
 import (
+	"bufio"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -15,9 +19,12 @@ import (
 	"escapemanhattan/internal/submissions"
 )
 
-// ignore gpx files over 20MB...
-const maxUploadBytes = 20 << 20
-const metersPerMile = 1609.344
+// ignore raw uploads over 20MB and decompressed gzip streams over 50MB
+const (
+	maxUploadBytes       = 20 << 20
+	maxDecompressedBytes = 50 << 20
+	metersPerMile        = 1609.344
+)
 
 type submitResponse struct {
 	Path     string `json:"path,omitempty"`
@@ -43,6 +50,31 @@ func formatDuration(seconds int64) string {
 	return fmt.Sprintf("%dm %02ds", m, s)
 }
 
+func parseUploadedGPX(r io.Reader, maxDecompressed int64) (submissions.GPXTrack, error) {
+	br := bufio.NewReader(r)
+	magic, err := br.Peek(2)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return submissions.GPXTrack{}, fmt.Errorf("failed to read upload: %w", err)
+	}
+
+	if len(magic) == 2 && magic[0] == 0x1f && magic[1] == 0x8b {
+		gz, err := gzip.NewReader(br)
+		if err != nil {
+			return submissions.GPXTrack{}, fmt.Errorf("invalid gzip GPX upload: %w", err)
+		}
+		defer gz.Close()
+
+		lr := &io.LimitedReader{R: gz, N: maxDecompressed + 1}
+		track, err := submissions.ParseGPX(lr)
+		if lr.N <= 0 {
+			return submissions.GPXTrack{}, fmt.Errorf("decompressed GPX exceeds %d MB limit", maxDecompressed>>20)
+		}
+		return track, err
+	}
+
+	return submissions.ParseGPX(br)
+}
+
 // parse the uploaded .gpx file, construct a submission JSON,
 // and open a pull request against the submissions repo.
 func Submit(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +97,7 @@ func Submit(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	track, err := submissions.ParseGPX(file)
+	track, err := parseUploadedGPX(file, maxDecompressedBytes)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, submitResponse{Error: err.Error()})
 		return

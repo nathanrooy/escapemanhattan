@@ -961,6 +961,18 @@
     }
   });
 
+  async function maybeGzipFile(file) {
+    if (!file || typeof CompressionStream === "undefined") return null;
+    try {
+      const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      if (head[0] === 0x1f && head[1] === 0x8b) return null;
+      const stream = file.stream().pipeThrough(new CompressionStream("gzip"));
+      return await new Response(stream).blob();
+    } catch (_) {
+      return null;
+    }
+  }
+
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     statusEl.hidden = true;
@@ -968,9 +980,25 @@
     btnSubmitSend.textContent = "Submitting...";
 
     try {
-      const resp = await fetch("/api/submit", { method: "POST", body: new FormData(form) });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      const formData = new FormData(form);
+      const file = gpxInput.files?.[0];
+      const gzBlob = await maybeGzipFile(file);
+      if (gzBlob && gzBlob.size < file.size) {
+        formData.set("gpx", gzBlob, `${file.name}.gz`);
+      }
+
+      const resp = await fetch("/api/submit", { method: "POST", body: formData });
+      const text = await resp.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        // non-JSON response (e.g. proxy 413/504)
+      }
+      if (!resp.ok) {
+        if (resp.status === 413) throw new Error("GPX file is too large to upload.");
+        throw new Error(data.error || `HTTP ${resp.status}`);
+      }
 
       statusEl.className = "status-banner ok";
       statusEl.innerHTML = `Submitted for review — <a href="${escapeHTML(safeURL(data.pr_url))}" target="_blank" rel="noopener noreferrer">PR #${escapeHTML(data.pr_number)} ↗</a>`;
