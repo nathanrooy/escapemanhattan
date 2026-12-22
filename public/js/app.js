@@ -300,8 +300,6 @@
     });
     map.getSource("frontier-label-upper").setData(toFC(upper));
     map.getSource("frontier-label-lower").setData(toFC(lower));
-
-    if (!selectedId) fitToOverview();
   }
 
   // decode a 1e6-precision Google polyline into GeoJSON [lng, lat] pairs
@@ -346,8 +344,6 @@
       }));
 
     map.getSource("escape-paths").setData({ type: "FeatureCollection", features });
-
-    if (!selectedId) fitToOverview();
   }
 
   function shortAthleteName(name) {
@@ -581,6 +577,7 @@
             .addTo(map);
         }
         renderFrontier();
+        if (!selectedId) fitToOverview();
       }
     } catch (err) {
       console.error("Failed to load geofence:", err);
@@ -756,7 +753,8 @@
     renderPaths();
     renderEndpointMarkers();
     syncSelection();
-    fitSelected();
+    if (selectedId) fitSelected();
+    else if (currentEntries.length) fitToOverview();
   });
 
   function formatDuration(sec) {
@@ -935,6 +933,8 @@
         fitSelected();
         const row = listEl.querySelector(`[data-id="${CSS.escape(selectedId)}"]`);
         if (row) row.scrollIntoView({ block: "nearest" });
+      } else {
+        fitToOverview();
       }
     } catch (err) {
       if (seq === loadSeq) listEl.textContent = `Error: ${err.message}`;

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/csv"
-	"log"
 	"math"
 	"strconv"
 )
@@ -234,12 +233,6 @@ func FindBestEscape(points []Point) Escape {
 			prev = points[i]
 		}
 		pathDistanceMeters += Haversine(prev, bestPointFurthest)
-
-		log.Printf("best escape:\n")
-		log.Printf("    start position: (%f, %f)", bestPointExit.Lat, bestPointExit.Lng)
-		log.Printf("      end position: (%f, %f)", bestPointFurthest.Lat, bestPointFurthest.Lng)
-		log.Printf("          distance: %0.2f", bestEscapeDistance)
-		log.Printf("          duration: %0.2f (hours)", float64(durationSeconds)/3600)
 	}
 
 	// munge into Escape object and return
