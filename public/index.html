@@ -114,6 +114,7 @@
       </div>
 
       <form id="upload-form" class="modal-form">
+        <input class="hp-field" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <div class="field-group">
           <label class="field-label">Category</label>
           <div class="radio-pills">
@@ -148,7 +149,7 @@
 
         <div class="field-group">
           <label class="field-label" for="verification-input">Verification Link</label>
-          <input id="verification-input" name="verification_url" type="url"
+          <input id="verification-input" name="verification_url" type="url" maxlength="512"
             placeholder="https://www.strava.com/activities/..." required />
           <span class="field-hint">Public link to Strava, Garmin Connect, RideWithGPS, Komoot, etc.</span>
         </div>

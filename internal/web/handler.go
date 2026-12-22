@@ -90,6 +90,11 @@ func Submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.TrimSpace(r.FormValue("website")) != "" {
+		writeJSON(w, http.StatusBadRequest, submitResponse{Error: "submission rejected"})
+		return
+	}
+
 	file, _, err := r.FormFile("gpx")
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, submitResponse{Error: "missing GPX file ('gpx')"})
@@ -176,7 +181,7 @@ func Submit(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		log.Printf("failed to open submission PR: %v", err)
-		writeJSON(w, http.StatusBadGateway, submitResponse{Error: err.Error()})
+		writeJSON(w, http.StatusBadGateway, submitResponse{Error: "failed to submit for review; please try again later"})
 		return
 	}
 

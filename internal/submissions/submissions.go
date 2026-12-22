@@ -10,9 +10,34 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"escapemanhattan/internal/geo"
 )
+
+const (
+	maxAthleteNameRunes = 80
+	maxTitleRunes       = 120
+	maxURLBytes         = 512
+)
+
+func cleanSingleLine(s string) string {
+	cleaned := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(cleaned), " ")
+}
+
+func truncateRunes(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	return string([]rune(s)[:max])
+}
 
 // raw lat/lng and basic metadata
 type GPXTrack struct {
@@ -58,23 +83,32 @@ func Build(track GPXTrack, meta Metadata) (Submission, error) {
 		return Submission{}, fmt.Errorf("invalid category %q: must be 'bike' or 'foot'", meta.Category)
 	}
 
-	// validate that a name is present
-	athlete := strings.TrimSpace(meta.AthleteName)
+	// validate that a name is present and within length limits
+	athlete := cleanSingleLine(meta.AthleteName)
 	if athlete == "" {
 		return Submission{}, errors.New("athlete_name is required")
 	}
+	if utf8.RuneCountInString(athlete) > maxAthleteNameRunes {
+		return Submission{}, fmt.Errorf("athlete_name must be %d characters or fewer", maxAthleteNameRunes)
+	}
 
-	// validate that a verification url is present
+	// validate that a verification url is present and well-formed
 	verURL := strings.TrimSpace(meta.VerificationURL)
+	if len(verURL) > maxURLBytes {
+		return Submission{}, fmt.Errorf("verification_url must be %d characters or fewer", maxURLBytes)
+	}
 	u, err := url.Parse(verURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if err != nil || strings.ContainsAny(verURL, " \t\r\n") || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return Submission{}, errors.New("verification_url must be a valid http(s) URL")
 	}
 
-	// build the title from the track name or a default...
-	title := strings.TrimSpace(meta.Title)
+	// build the title from user input, falling back to the GPX track name
+	title := cleanSingleLine(meta.Title)
+	if utf8.RuneCountInString(title) > maxTitleRunes {
+		return Submission{}, fmt.Errorf("title must be %d characters or fewer", maxTitleRunes)
+	}
 	if title == "" {
-		title = strings.TrimSpace(track.Name)
+		title = truncateRunes(cleanSingleLine(track.Name), maxTitleRunes)
 	}
 	if title == "" {
 		title = "Untitled Submission"
