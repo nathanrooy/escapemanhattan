@@ -544,12 +544,13 @@
     }
   }
 
-  function selectEntry(id) {
+  function selectEntry(id, resetOnDeselect = false) {
     selectedId = selectedId === id ? null : id;
     updateHash();
     renderList();
     syncSelection();
-    fitSelected();
+    if (selectedId) fitSelected();
+    else if (resetOnDeselect) fitToOverview();
   }
 
   async function loadGeofence() {
@@ -850,7 +851,7 @@
       });
       row.addEventListener("click", (ev) => {
         if (ev.target.tagName === "A") return;
-        selectEntry(row.dataset.id);
+        selectEntry(row.dataset.id, true);
       });
     });
   }
