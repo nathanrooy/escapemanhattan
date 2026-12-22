@@ -92,7 +92,9 @@
   let manhattanMarker = null;
   let geofenceRing = [];
   let mapReady = false;
+  let loadSeq = 0;
   const frontierCache = new Map();
+  const pageCache = new Map();
 
   const emptyFC = () => ({ type: "FeatureCollection", features: [] });
 
@@ -853,38 +855,57 @@
     });
   }
 
+  async function fetchLeaderboardPage(category, page) {
+    const key = `${category}:${page}`;
+    if (pageCache.has(key)) return pageCache.get(key);
+
+    const resp = await fetch(`${LEADERBOARD_BASE}/${category}/page-${page}.json`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const parsed = {
+      ...data,
+      entries: (data.entries || []).map((e) => ({
+        ...e,
+        _escape: decodePolyline(e.path_escape),
+        _before: decodePolyline(e.path_before),
+        _after: decodePolyline(e.path_after),
+      })),
+    };
+    pageCache.set(key, parsed);
+    return parsed;
+  }
+
   // load leaderboard data from git
   async function loadLeaderboard(category, page = 1, targetId = null) {
-    listEl.textContent = "Loading...";
+    const seq = ++loadSeq;
+    if (!pageCache.has(`${category}:${page}`)) {
+      listEl.textContent = "Loading...";
+    }
     try {
-      const resp = await fetch(`${LEADERBOARD_BASE}/${category}/page-${page}.json`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      let data = await resp.json();
+      let data = await fetchLeaderboardPage(category, page);
 
-      if (targetId && !(data.entries || []).some((e) => e.id === targetId)) {
+      if (targetId && !data.entries.some((e) => e.id === targetId)) {
         for (let p = 1; p <= data.total_pages; p++) {
           if (p === page) continue;
-          const r = await fetch(`${LEADERBOARD_BASE}/${category}/page-${p}.json`);
-          if (!r.ok) continue;
-          const candidate = await r.json();
-          if ((candidate.entries || []).some((e) => e.id === targetId)) {
-            data = candidate;
-            break;
+          try {
+            const candidate = await fetchLeaderboardPage(category, p);
+            if (candidate.entries.some((e) => e.id === targetId)) {
+              data = candidate;
+              break;
+            }
+          } catch (_) {
+            // continue searching remaining pages
           }
         }
       }
+      if (seq !== loadSeq) return;
 
       currentCategory = data.category;
       currentPage = data.page;
       totalPages = data.total_pages;
       currentRecordMeters = data.record_meters || 0;
       hoveredId = null;
-      currentEntries = (data.entries || []).map((e) => ({
-        ...e,
-        _escape: decodePolyline(e.path_escape),
-        _before: decodePolyline(e.path_before),
-        _after: decodePolyline(e.path_after),
-      }));
+      currentEntries = data.entries;
       selectedId = targetId && currentEntries.some((e) => e.id === targetId) ? targetId : null;
 
       countBike.textContent = data.counts?.bike ?? 0;
@@ -915,7 +936,7 @@
         if (row) row.scrollIntoView({ block: "nearest" });
       }
     } catch (err) {
-      listEl.textContent = `Error: ${err.message}`;
+      if (seq === loadSeq) listEl.textContent = `Error: ${err.message}`;
     }
   }
 
